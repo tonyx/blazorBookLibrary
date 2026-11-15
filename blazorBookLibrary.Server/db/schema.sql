@@ -1,6 +1,6 @@
-\restrict MF6cj3pIMM26kdDWFA6Z0cD3metP1wfVGCftmDrs58NLI6Ag5PDEAi2F5vpCIJL
+\restrict TKzUPFdgS8109pxcw4s1IisUrwuHG9PGpMGMb12Yu0RXeBnhA9QXAbBEVSLrS8f
 
--- Dumped from database version 17.9 (Homebrew)
+-- Dumped from database version 16.15
 -- Dumped by pg_dump version 17.9 (Homebrew)
 
 SET statement_timeout = 0;
@@ -14,6 +14,13 @@ SET check_function_bodies = false;
 SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
+
+--
+-- Name: public; Type: SCHEMA; Schema: -; Owner: -
+--
+
+-- *not* creating schema, since initdb creates it
+
 
 --
 -- Name: check_last_event_id_opt_lock(text, uuid, integer); Type: FUNCTION; Schema: public; Owner: -
@@ -695,42 +702,6 @@ BEGIN
 INSERT INTO aggregate_events_01_DistributionPoint(aggregate_id, event_id)
 VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
 return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_distributionpoint_aggregate_event_and_return_id_op(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_distributionpoint_aggregate_event_and_return_id_op(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_DistributionPoint
-    WHERE events_01_DistributionPoint.aggregate_id = insert_md_01_DistributionPoint_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_DistributionPoint_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_DistributionPoint(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -1605,42 +1576,6 @@ $$;
 
 
 --
--- Name: insert_md_01_notification_aggregate_event_and_return_id_opt_loc(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_notification_aggregate_event_and_return_id_opt_loc(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_Notification
-    WHERE events_01_Notification.aggregate_id = insert_md_01_Notification_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_Notification_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Notification(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
-END;
-$$;
-
-
---
 -- Name: insert_md_01_notification_aggregate_event_and_return_id_opt_loc(text, uuid, integer, text, integer, uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1787,42 +1722,6 @@ BEGIN
 INSERT INTO aggregate_events_01_Reservation(aggregate_id, event_id)
 VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
 return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_reservation_aggregate_event_and_return_id_opt_lock(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_reservation_aggregate_event_and_return_id_opt_lock(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_Reservation
-    WHERE events_01_Reservation.aggregate_id = insert_md_01_Reservation_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_Reservation_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Reservation(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -5418,7 +5317,7 @@ ALTER TABLE ONLY public.snapshots_01_user
 -- PostgreSQL database dump complete
 --
 
-\unrestrict MF6cj3pIMM26kdDWFA6Z0cD3metP1wfVGCftmDrs58NLI6Ag5PDEAi2F5vpCIJL
+\unrestrict TKzUPFdgS8109pxcw4s1IisUrwuHG9PGpMGMb12Yu0RXeBnhA9QXAbBEVSLrS8f
 
 
 --
@@ -5455,15 +5354,26 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20260531083047'),
     ('20260605065622'),
     ('20260703104700'),
+    ('20260703105128'),
     ('20260703105129'),
+    ('20260703105300'),
     ('20260703105302'),
+    ('20260703105522'),
     ('20260703105523'),
+    ('20260703105644'),
     ('20260703105645'),
+    ('20260703105855'),
     ('20260703105856'),
+    ('20260703110311'),
     ('20260703110312'),
+    ('20260703110414'),
     ('20260703110415'),
+    ('20260703110802'),
     ('20260703110803'),
+    ('20260703111107'),
     ('20260703111108'),
+    ('20260703111559'),
     ('20260703111560'),
     ('20260703111600'),
-    ('20261108191000');
+    ('20261108191000'),
+    ('20261108191001');

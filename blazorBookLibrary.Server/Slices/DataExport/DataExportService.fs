@@ -409,18 +409,25 @@ type DataExportService
                                     if skip then
                                         return! Error "Duplicate"
                                     else
-                                        let rec lookupWithRetry (isbn: string) (retries: int) =
-                                            task {
-                                                let! res = googleBooksService.LookupByIsbnAsync(context, isbn, ct = ct)
+                                        let mutable lookupRes: GoogleBookMetadata option = None
+                                        let mutable retries = 3
+                                        let mutable doneLoop = false
+                                        while not doneLoop do
+                                            let! (res: Result<GoogleBookMetadata option, string>) =
+                                                googleBooksService.LookupByIsbnAsync(context, isbn.Value, ct = ct)
+                                                |> Task.map Ok
+                                            match res with
+                                            | Error e when e.Contains("503") && retries > 0 ->
+                                                retries <- retries - 1
+                                                do! Task.Delay(5000, ct)
+                                            | Ok metadataOpt ->
+                                                lookupRes <- metadataOpt
+                                                doneLoop <- true
+                                            | Error _ ->
+                                                lookupRes <- None
+                                                doneLoop <- true
 
-                                                match res with
-                                                | Error e when e.Contains("503") && retries > 0 ->
-                                                    do! Task.Delay(5000, ct)
-                                                    return! lookupWithRetry isbn (retries - 1)
-                                                | _ -> return res
-                                            }
-
-                                        let! (metadataOpt: GoogleBookMetadata option) = lookupWithRetry isbn.Value 3
+                                        let (metadataOpt: GoogleBookMetadata option) = lookupRes
 
                                         match metadataOpt with
                                         | Some metadata ->
@@ -600,29 +607,30 @@ type DataExportService
                                                                 sprintf "%s %s" metadata.Title d
                                                             | _ -> metadata.Title
 
-                                                        let rec getEmbeddingWithRetry (text: string) (retries: int) =
-                                                            task {
-                                                                let! res =
-                                                                    textEmbeddingService.GetEmbeddingAsync(
-                                                                        context,
-                                                                        text,
-                                                                        ct = ct
-                                                                    )
+                                                        let mutable embeddingRes = Error "Not started"
+                                                        let mutable retries = 1
+                                                        let mutable doneLoop = false
+                                                        while not doneLoop do
+                                                            let! res =
+                                                                textEmbeddingService.GetEmbeddingAsync(
+                                                                    context,
+                                                                    textToEmbed,
+                                                                    ct = ct
+                                                                )
 
-                                                                match res with
-                                                                | Error e when
-                                                                    (e.Contains("429")
-                                                                     || e.Contains("quota")
-                                                                     || e.Contains("limit")
-                                                                     || e.Contains("503"))
-                                                                    && retries > 0
-                                                                    ->
-                                                                    do! Task.Delay(1000, ct)
-                                                                    return! getEmbeddingWithRetry text (retries - 1)
-                                                                | _ -> return res
-                                                            }
-
-                                                        let! embeddingRes = getEmbeddingWithRetry textToEmbed 1
+                                                            match res with
+                                                            | Error e when
+                                                                (e.Contains("429")
+                                                                 || e.Contains("quota")
+                                                                 || e.Contains("limit")
+                                                                 || e.Contains("503"))
+                                                                && retries > 0
+                                                                ->
+                                                                retries <- retries - 1
+                                                                do! Task.Delay(1000, ct)
+                                                            | _ ->
+                                                                embeddingRes <- res
+                                                                doneLoop <- true
 
                                                         match embeddingRes with
                                                         | Ok embeddingResult ->

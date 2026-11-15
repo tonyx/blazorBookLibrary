@@ -79,5 +79,10 @@ type AutoRecoveryAnomalyHandler
                     ctx.AggregateType.Name,
                     ctx.EventId,
                     ctx.ErrorMessage
-                )
+                )        
+        member this.OnEvolveAnomalyAsync(arg1: AnomalyContext): Threading.Tasks.Task<unit> = 
+            task
+                {
+                    return! (this:>IEvolveAnomalyHandler).OnEvolveAnomalyAsync(arg1)
+                }
 

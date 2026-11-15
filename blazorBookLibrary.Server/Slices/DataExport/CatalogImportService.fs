@@ -352,17 +352,19 @@ type CatalogImportService
                                                                         | Some d when not (String.IsNullOrWhiteSpace d) -> $"{title.Value} {d}"
                                                                         | _ -> title.Value
 
-                                                                    let rec getEmbeddingWithRetry (text: string) (retries: int) =
-                                                                        task {
-                                                                            let! res = textEmbeddingService.GetEmbeddingAsync(context, text, ct = ct)
-                                                                            match res with
-                                                                            | Error e when (e.Contains("429") || e.Contains("quota") || e.Contains("limit") || e.Contains("503")) && retries > 0 ->
-                                                                                do! Task.Delay(1000, ct)
-                                                                                return! getEmbeddingWithRetry text (retries - 1)
-                                                                            | _ -> return res
-                                                                        }
+                                                                    let mutable embeddingRes = Error "Not started"
+                                                                    let mutable retries = 1
+                                                                    let mutable doneLoop = false
+                                                                    while not doneLoop do
+                                                                        let! res = textEmbeddingService.GetEmbeddingAsync(context, textToEmbed, ct = ct)
+                                                                        match res with
+                                                                        | Error e when (e.Contains("429") || e.Contains("quota") || e.Contains("limit") || e.Contains("503")) && retries > 0 ->
+                                                                            retries <- retries - 1
+                                                                            do! Task.Delay(1000, ct)
+                                                                        | _ ->
+                                                                            embeddingRes <- res
+                                                                            doneLoop <- true
 
-                                                                    let! embeddingRes = getEmbeddingWithRetry textToEmbed 1
                                                                     match embeddingRes with
                                                                     | Ok embeddingResult ->
                                                                         let embeddingId = EmbeddingDataId.New()
