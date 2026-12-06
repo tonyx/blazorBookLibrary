@@ -6,7 +6,6 @@
 @using System.Globalization
 @using static BookLibrary.Shared.Details
 @using blazorBookLibrary.Shared.Resources
-@using blazorBookLibrary.Shared.Security
 @using Microsoft.Extensions.Localization
 @using Microsoft.FSharp.Collections
 @using static BookLibrary.Shared.Commons
@@ -18,7 +17,6 @@
 @inject IDetailsService DetailsService
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthenticationStateProvider
-@inject IBotScoreService BotScoreService
 @inject ILogger<AddReview> Logger
 @inject IConfiguration Configuration
 @inject IJSRuntime JSRuntime
@@ -279,25 +277,6 @@
     private async Task SubmitHidden()
     {
         await SaveReview(true);
-    }
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        var siteKey = Configuration["Authentication:Recaptcha:SiteKey"];
-        if (siteKey is null)
-            {
-                Logger.LogWarning("Recaptcha SiteKey is not configured");
-                return;
-            }
-        if (firstRender)
-        {
-            var token = await JSRuntime.InvokeAsync<string>("generateRecaptchaToken", siteKey, "book_view");
-            var score = await BotScoreService.GetBotScoreAsync(token);
-            if (score < 0.7) 
-            {
-                Logger.LogInformation($"suspect bot interaction. Score: {score}");
-                await BotScoreService.ApplyBotDelayAsync(score);
-            }
-        }
     }
 
     private async Task SaveReview(bool isHidden)

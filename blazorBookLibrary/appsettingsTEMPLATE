@@ -24,10 +24,6 @@
     "Facebook": {
       "AppId": "....",
       "AppSecret": "...."
-    },
-    "Recaptcha": {
-        "SiteKey": "....",
-        "SecretKey": "...."
     }
   },
     "Catalog": {

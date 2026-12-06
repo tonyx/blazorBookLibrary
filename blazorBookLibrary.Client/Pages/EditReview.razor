@@ -9,7 +9,6 @@
 @inject IDetailsService DetailsService
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthenticationStateProvider
-@inject IBotScoreService BotScoreService
 @inject ILogger<EditReview> Logger
 @inject IConfiguration Configuration
 @inject IJSRuntime JSRuntime
@@ -280,25 +279,6 @@
         finally
         {
             _isSubmitting = false;
-        }
-    }
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        var siteKey = Configuration["Authentication:Recaptcha:SiteKey"];
-        if (siteKey is null)
-            {
-                Logger.LogWarning("Recaptcha SiteKey is not configured");
-                return;
-            }
-        if (firstRender)
-        {
-            var token = await JSRuntime.InvokeAsync<string>("generateRecaptchaToken", siteKey, "book_view");
-            var score = await BotScoreService.GetBotScoreAsync(token);
-            if (score < 0.7) 
-            {
-                Logger.LogInformation($"suspect bot interaction. Score: {score}");
-                await BotScoreService.ApplyBotDelayAsync(score);
-            }
         }
     }
 

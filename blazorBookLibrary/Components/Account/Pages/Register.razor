@@ -7,7 +7,6 @@
 @using Microsoft.AspNetCore.WebUtilities
 @using blazorBookLibrary.Data
 @using BookLibrary.Domain
-@using blazorBookLibrary.Shared.Security
 @using BookLibrary.Services
 
 @inject UserManager<ApplicationUser> UserManager
@@ -21,9 +20,6 @@
 @inject IStringLocalizer<SharedResources> L
 
 @using Microsoft.AspNetCore.Http
-@inject IJSRuntime JSRuntime
-@inject IBotScoreService BotScoreService
-@inject IConfiguration Configuration
 
 <PageTitle>@L["Register"]</PageTitle>
 
@@ -221,29 +217,6 @@
         }
         return (IUserEmailStore<ApplicationUser>)UserStore;
     }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        var siteKey = Configuration["Authentication:Recaptcha:SiteKey"];
-        if (siteKey is null)
-            {
-                Logger.LogWarning("Recaptcha SiteKey is not configured");
-                return;
-            }
-        if (firstRender)
-        {
-            var token = await JSRuntime.InvokeAsync<string>("generateRecaptchaToken", siteKey, "book_view");
-
-            var score = await BotScoreService.GetBotScoreAsync(token);
-
-            if (score < 0.7) 
-            {
-                Logger.LogInformation($"suspect bot interaction. Score: {score}");
-                await BotScoreService.ApplyBotDelayAsync(score);
-            }
-        }
-    }
-
 
     private sealed class InputModel
     {

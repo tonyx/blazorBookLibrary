@@ -1,6 +1,5 @@
 using System.Globalization;
 using Microsoft.JSInterop;
-using blazorBookLibrary.Shared.Security;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.AspNetCore.Components.Authorization;
 using blazorBookLibrary.Client.Services;
@@ -38,7 +37,6 @@ public class Program
         builder.Services.AddScoped<ILibrarianChatService, LibrarianChatClientService>();
         builder.Services.AddScoped<IEmbeddingOrchestrationService, EmbeddingOrchestrationClientService>();
         builder.Services.AddScoped<IDetailsService, DetailsClientService>();
-        builder.Services.AddScoped<IBotScoreService, BotScoreClientService>();
         builder.Services.AddScoped<IVectorDbService, VectorDbClientService>();
         builder.Services.AddScoped<ITenantService, TenantClientService>();
         builder.Services.AddScoped<ITenantApiKeyService, TenantApiKeyClientService>();

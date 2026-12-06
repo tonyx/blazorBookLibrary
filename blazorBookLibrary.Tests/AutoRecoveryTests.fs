@@ -18,12 +18,10 @@ let tests =
         testCase "AutoRecoveryAnomalyHandler heals a poisoned aggregate stream via NoOp patch on evolve failure" <| fun _ ->
             let storage = MemoryStorage() :> IEventStore<string>
             let bookId = Guid.NewGuid()
-            let titleRes = Title.New "Initial Title"
-            Expect.isOk titleRes "valid title"
-            let title = titleRes |> Result.get
+            let title = Title.New "Initial Title"
 
             let initialBook =
-                { Book.New (TenantId.Default, title) with
+                { Book.New TenantId.Default title [] [] [] None Category.Other [] (Year.New 2024) (Isbn.NewEmpty()) None with
                     BookId = BookId bookId }
 
             let setInitRes =
@@ -31,14 +29,14 @@ let tests =
             Expect.isOk setInitRes "Initial state setup should succeed"
 
             // Event 1: Valid title update
-            let newTitle1 = (Title.New "Valid Update 1") |> Result.get
+            let newTitle1 = Title.New "Valid Update 1"
             let ev1 = (TitleUpdated (newTitle1, DateTime.UtcNow)).Serialize
 
             // Event 2: Corrupted raw JSON payload that fails deserialization / evolve
             let ev2_poison = "{\"InvalidPayload\": \"poison_pill_that_fails_evolve\"}"
 
             // Event 3: Subsequent valid update
-            let newTitle2 = (Title.New "Valid Update 2") |> Result.get
+            let newTitle2 = Title.New "Valid Update 2"
             let ev3 = (TitleUpdated (newTitle2, DateTime.UtcNow)).Serialize
 
             let addRes =

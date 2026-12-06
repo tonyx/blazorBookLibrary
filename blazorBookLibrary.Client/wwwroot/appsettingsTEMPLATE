@@ -5,10 +5,5 @@
       "Microsoft.AspNetCore": "Warning"
     }
   },
-  "Authentication": {
-    "Recaptcha": {
-      "SiteKey": "YOUR_RECAPTCHA_SITE_KEY"
-    }
-  },
   "DefaultAvailability": "Circulating"
 }

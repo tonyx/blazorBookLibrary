@@ -6,7 +6,6 @@
 @using Microsoft.FSharp.Core
 @using System.Threading
 @using Microsoft.AspNetCore.SignalR.Client
-@inject IBotScoreService BotScoreService
 @inject IBookService BookService
 @inject ITextEmbeddingService TextEmbeddingService
 @inject IAuthorService AuthorService
@@ -379,7 +378,6 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var siteKey = Configuration["Authentication:Recaptcha:SiteKey"];
         if (firstRender)
         {
             enableAIExplanations = Configuration.GetValue<bool>("BooksLibrary:EnableAIExtendedExplanations");
@@ -395,23 +393,6 @@
             catch (Exception ex)
             {
                 Logger.LogError(ex, "Error reading welcome message cookie");
-            }
-
-            try 
-            {
-                var token = await JSRuntime.InvokeAsync<string>("generateRecaptchaToken", siteKey, "book_browser");
-                var score = await BotScoreService.GetBotScoreAsync(token);
-                await BotScoreService.ApplyBotDelayAsync(score);
-
-                if (score < 0.3) 
-                {
-                    Logger.LogWarning($"Suspicious bot activity {score}");
-                    await ShowStatus(L["overActivity"], "error");
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError(ex, "Error during reCAPTCHA verification");
             }
         }
     }

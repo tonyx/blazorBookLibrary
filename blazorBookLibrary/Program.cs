@@ -11,14 +11,12 @@ using blazorBookLibrary.Data;
 using BookLibrary.Shared.Services;
 using BookLibrary.Services;
 using blazorBookLibrary.Shared.Infrastructure.Services;
-using blazorBookLibrary.Shared.Security;
 
 using static BookLibrary.Shared.Commons; 
 using static BookLibrary.CleanServices.CleanUpServices;
 using BookLibrary.CleanServices;
 using BookLibrary.Server.SeedServices;
 
-using blazorBookLibrary.Security;
 using blazorBookLibrary.Infrastructure.Services;
 using BookLibrary.Server.CleanServices;
 using Microsoft.FSharp.Core;
@@ -26,7 +24,6 @@ using Microsoft.FSharp.Core;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddScoped<IBotScoreService, BotScoreService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents()

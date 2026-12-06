@@ -7,8 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="Slices/Security/RecaptchaVerifyResponse.fs" />
-    <Compile Include="Slices/Security/IBotScoreService.fs" />
     <Compile Include="Library.fs" />
     <Compile Include="Slices/Common/Commons.fs" />
     <Compile Include="Slices/Common/ConverterUtils.fs" />

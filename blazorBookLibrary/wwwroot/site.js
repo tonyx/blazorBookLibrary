@@ -1,13 +1,3 @@
-window.generateRecaptchaToken = (siteKey, actionName) => {
-    return new Promise((resolve, reject) => {
-        grecaptcha.ready(() => {
-            grecaptcha.execute(siteKey, { action: actionName })
-                .then(token => resolve(token))
-                .catch(error => reject(error));
-        });
-    });
-};
-
 window.playScanSound = () => {
     try {
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();

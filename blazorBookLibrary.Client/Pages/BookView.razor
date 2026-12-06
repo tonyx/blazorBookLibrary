@@ -26,7 +26,6 @@
 @using blazorBookLibrary.Shared.Resources
 @using BookLibrary.Shared.Formats
 @inject IStringLocalizer<SharedResources> L
-@inject IBotScoreService BotScoreService
 @inject blazorBookLibrary.Client.Services.TenantStateService TenantState
 @inject ITenantService TenantService
 @rendermode InteractiveAuto
@@ -332,13 +331,13 @@
                                         </div>
                                     </div>
 
-                                    @if (libraryTenant?.GeoLocSettings != null && libraryTenant.GeoLocSettings.IsEnabled && libraryTenant.GeoLocSettings.OptCoordinates != null && Microsoft.FSharp.Core.FSharpOption<Coordinates>.get_IsSome(libraryTenant.GeoLocSettings.OptCoordinates))
+                                    @if (libraryTenant?.GuestProximitySettings != null && libraryTenant.GuestProximitySettings.IsEnabled && libraryTenant.GuestProximitySettings.OptRadiusInMeters != null && Microsoft.FSharp.Core.FSharpOption<double>.get_IsSome(libraryTenant.GuestProximitySettings.OptRadiusInMeters))
                                     {
-                                        var coords = libraryTenant.GeoLocSettings.OptCoordinates.Value;
+                                        var guestRadius = libraryTenant.GuestProximitySettings.OptRadiusInMeters.Value;
                                         <div class="alert alert-warning py-2 px-3 small d-flex align-items-center gap-2 mb-3 text-start" style="border-radius: 8px;">
                                             <i class="bi bi-geo-alt-fill text-warning fs-6"></i>
                                             <div>
-                                                <strong>@L["ProximityCheckRequired"]</strong>: @string.Format(L["GuestReservationProximityNotice"].Value, (int)coords.RadiusInMeters)
+                                                <strong>@L["ProximityCheckRequired"]</strong>: @string.Format(L["GuestReservationProximityNotice"].Value, (int)guestRadius)
                                             </div>
                                         </div>
                                     }
@@ -1415,26 +1414,6 @@
         catch (Exception ex)
         {
             Logger.LogError("Error loading user reservation: {Message}", ex.Message);
-        }
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        var siteKey = Configuration["Authentication:Recaptcha:SiteKey"];
-        if (siteKey is null)
-            {
-                Logger.LogWarning("Recaptcha SiteKey is not configured");
-                return;
-            }
-        if (firstRender)
-        {
-            var token = await JSRuntime.InvokeAsync<string>("generateRecaptchaToken", siteKey, "book_view");
-            var score = await BotScoreService.GetBotScoreAsync(token);
-            if (score < 0.7) 
-            {
-                Logger.LogInformation($"suspect bot interaction. Score: {score}");
-                await BotScoreService.ApplyBotDelayAsync(score);
-            }
         }
     }
 
