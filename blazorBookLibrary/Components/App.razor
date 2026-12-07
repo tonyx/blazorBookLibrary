@@ -17,6 +17,13 @@
     <link rel="stylesheet" href="@Assets["blazorBookLibrary.styles.css"]" />
     <ImportMap />
     <link rel="icon" type="image/svg+xml" href="images/BIBLIONET.svg" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#012d1d" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="BiblioNet" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
     <HeadOutlet />
     <script>
         if (document.cookie.split(';').some((item) => item.trim().startsWith('hide_welcome_msg=true'))) {
@@ -120,6 +127,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="tenantMap.js?v=20261029_1"></script>
     <script src="site.js?v=20261029_1"></script>
+    <script src="pwa.js?v=20261207_1"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
     <script>
         (function() {

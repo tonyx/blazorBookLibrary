@@ -381,6 +381,20 @@ app.UseAuthorization();
 app.UseAntiforgery();
 app.UseRateLimiter();
 
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.Equals("/service-worker.js", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.CacheControl = "no-cache";
+            return Task.CompletedTask;
+        });
+    }
+
+    await next(context);
+});
+
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()

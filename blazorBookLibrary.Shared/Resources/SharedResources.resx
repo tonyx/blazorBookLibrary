@@ -619,6 +619,7 @@
   <data name="IncludePapersInTitleSearch" xml:space="preserve"><value>Include papers in title search</value></data>
   <data name="IncorrectMathResponse" xml:space="preserve"><value>Error: Incorrect math challenge response. Please try again.</value></data>
   <data name="Information" xml:space="preserve"><value>Information</value></data>
+  <data name="InstallApp" xml:space="preserve"><value>Install App</value></data>
   <data name="Interrupted" xml:space="preserve"><value>Interrupted</value></data>
   <data name="Invalid" xml:space="preserve"><value>Invalid</value></data>
   <data name="InvalidBookIdInUrl" xml:space="preserve"><value>Invalid book identifier in URL.</value></data>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#012d1d" />
+    <title>BiblioNet — Offline</title>
+    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+    <style>
+        :root {
+            --primary: #00160c;
+            --primary-container: #012d1d;
+            --surface: #f8f9fa;
+            --surface-container: #edeeef;
+            --surface-container-lowest: #ffffff;
+            --on-surface: #191c1d;
+            --on-primary: #ffffff;
+            --outline-variant: #c1c8c2;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            background-color: var(--surface);
+            color: var(--on-surface);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.6;
+        }
+
+        .offline-card {
+            max-width: 440px;
+            width: 100%;
+            background: var(--surface-container-lowest);
+            border-radius: 0.75rem;
+            padding: 2.25rem 2rem;
+            text-align: center;
+            box-shadow: 0 12px 32px rgba(0, 22, 12, 0.08);
+            border: 1px solid var(--surface-container);
+        }
+
+        .offline-logo {
+            width: 84px;
+            height: 84px;
+            border-radius: 1rem;
+            margin-bottom: 1.25rem;
+        }
+
+        h1 {
+            margin: 0 0 0.5rem;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .subtitle {
+            margin: 0 0 1.25rem;
+            font-size: 0.95rem;
+            color: #495057;
+        }
+
+        .divider {
+            height: 1px;
+            background: var(--surface-container);
+            margin: 1rem 0;
+        }
+
+        .btn-retry {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+            padding: 0.7rem 1.5rem;
+            background: var(--primary-container);
+            color: var(--on-primary);
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s ease, transform 0.1s ease;
+        }
+
+        .btn-retry:hover {
+            opacity: 0.92;
+        }
+
+        .btn-retry:active {
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body>
+    <main class="offline-card" role="main">
+        <img class="offline-logo" src="/icons/icon-192.png" alt="BiblioNet" />
+        <h1>BiblioNet</h1>
+        <p class="subtitle">
+            You are currently offline. Please check your internet connection and try again.
+        </p>
+        <div class="divider"></div>
+        <p class="subtitle">
+            Sei attualmente offline. Controlla la tua connessione Internet e riprova.
+        </p>
+        <button type="button" class="btn-retry" onclick="window.location.reload()">
+            Retry / Riprova
+        </button>
+    </main>
+</body>
+</html>

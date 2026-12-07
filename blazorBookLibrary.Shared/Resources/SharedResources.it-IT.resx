@@ -619,6 +619,7 @@
   <data name="IncludePapersInTitleSearch" xml:space="preserve"><value>Includi articoli nella ricerca titolo</value></data>
   <data name="IncorrectMathResponse" xml:space="preserve"><value>Errore: risposta alla sfida matematica errata. Riprova.</value></data>
   <data name="Information" xml:space="preserve"><value>Informazioni</value></data>
+  <data name="InstallApp" xml:space="preserve"><value>Installa App</value></data>
   <data name="Interrupted" xml:space="preserve"><value>Interrotto</value></data>
   <data name="Invalid" xml:space="preserve"><value>Non Valido</value></data>
   <data name="InvalidBookIdInUrl" xml:space="preserve"><value>Identificatore del libro non valido nell'URL.</value></data>
