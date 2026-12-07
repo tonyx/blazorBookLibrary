@@ -346,6 +346,39 @@ type DataExportService
                 progress: IProgress<ImportProgress>,
                 ct: CancellationToken
             ) =
+            let rec lookupWithRetry (isbn: string) (retries: int) =
+                task {
+                    let! res = googleBooksService.LookupByIsbnAsync(context, isbn, ct = ct)
+
+                    match res with
+                    | Error e when e.Contains("503") && retries > 0 ->
+                        do! Task.Delay(5000, ct)
+                        return! lookupWithRetry isbn (retries - 1)
+                    | _ -> return res
+                }
+
+            let rec getEmbeddingWithRetry (text: string) (retries: int) =
+                task {
+                    let! res =
+                        textEmbeddingService.GetEmbeddingAsync(
+                            context,
+                            text,
+                            ct = ct
+                        )
+
+                    match res with
+                    | Error e when
+                        (e.Contains("429")
+                         || e.Contains("quota")
+                         || e.Contains("limit")
+                         || e.Contains("503"))
+                        && retries > 0
+                        ->
+                        do! Task.Delay(1000, ct)
+                        return! getEmbeddingWithRetry text (retries - 1)
+                    | _ -> return res
+                }
+
             task {
                 let progressReporter = Option.ofObj progress
                 let details = System.Collections.Generic.List<ImportItemDetail>()
@@ -409,17 +442,6 @@ type DataExportService
                                     if skip then
                                         return! Error "Duplicate"
                                     else
-                                        let rec lookupWithRetry (isbn: string) (retries: int) =
-                                            task {
-                                                let! res = googleBooksService.LookupByIsbnAsync(context, isbn, ct = ct)
-
-                                                match res with
-                                                | Error e when e.Contains("503") && retries > 0 ->
-                                                    do! Task.Delay(5000, ct)
-                                                    return! lookupWithRetry isbn (retries - 1)
-                                                | _ -> return res
-                                            }
-
                                         let! (metadataOpt: GoogleBookMetadata option) = lookupWithRetry isbn.Value 3
 
                                         match metadataOpt with
@@ -599,28 +621,6 @@ type DataExportService
                                                             | Some d when not (String.IsNullOrWhiteSpace d) ->
                                                                 sprintf "%s %s" metadata.Title d
                                                             | _ -> metadata.Title
-
-                                                        let rec getEmbeddingWithRetry (text: string) (retries: int) =
-                                                            task {
-                                                                let! res =
-                                                                    textEmbeddingService.GetEmbeddingAsync(
-                                                                        context,
-                                                                        text,
-                                                                        ct = ct
-                                                                    )
-
-                                                                match res with
-                                                                | Error e when
-                                                                    (e.Contains("429")
-                                                                     || e.Contains("quota")
-                                                                     || e.Contains("limit")
-                                                                     || e.Contains("503"))
-                                                                    && retries > 0
-                                                                    ->
-                                                                    do! Task.Delay(1000, ct)
-                                                                    return! getEmbeddingWithRetry text (retries - 1)
-                                                                | _ -> return res
-                                                            }
 
                                                         let! embeddingRes = getEmbeddingWithRetry textToEmbed 1
 

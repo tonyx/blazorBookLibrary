@@ -42,6 +42,16 @@ type CatalogImportService
             let options = defaultArg options CatalogImportOptions.Default
             let progressReporter = progress |> Option.bind Option.ofObj
 
+            let rec getEmbeddingWithRetry (text: string) (retries: int) =
+                task {
+                    let! res = textEmbeddingService.GetEmbeddingAsync(context, text, ct = ct)
+                    match res with
+                    | Error e when (e.Contains("429") || e.Contains("quota") || e.Contains("limit") || e.Contains("503")) && retries > 0 ->
+                        do! Task.Delay(1000, ct)
+                        return! getEmbeddingWithRetry text (retries - 1)
+                    | _ -> return res
+                }
+
             task {
                 match FormatParsers.parse format payload with
                 | Error parseErr ->
@@ -351,16 +361,6 @@ type CatalogImportService
                                                                         match book.Description with
                                                                         | Some d when not (String.IsNullOrWhiteSpace d) -> $"{title.Value} {d}"
                                                                         | _ -> title.Value
-
-                                                                    let rec getEmbeddingWithRetry (text: string) (retries: int) =
-                                                                        task {
-                                                                            let! res = textEmbeddingService.GetEmbeddingAsync(context, text, ct = ct)
-                                                                            match res with
-                                                                            | Error e when (e.Contains("429") || e.Contains("quota") || e.Contains("limit") || e.Contains("503")) && retries > 0 ->
-                                                                                do! Task.Delay(1000, ct)
-                                                                                return! getEmbeddingWithRetry text (retries - 1)
-                                                                            | _ -> return res
-                                                                        }
 
                                                                     let! embeddingRes = getEmbeddingWithRetry textToEmbed 1
                                                                     match embeddingRes with

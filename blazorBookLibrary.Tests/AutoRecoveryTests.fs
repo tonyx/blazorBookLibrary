@@ -14,7 +14,7 @@ open BookLibrary.Shared.Commons
 
 [<Tests>]
 let tests =
-    testList "AutoRecovery" [
+    testSequenced <| testList "AutoRecovery" [
         testCase "AutoRecoveryAnomalyHandler heals a poisoned aggregate stream via NoOp patch on evolve failure" <| fun _ ->
             let storage = MemoryStorage() :> IEventStore<string>
             let bookId = Guid.NewGuid()
@@ -64,5 +64,45 @@ let tests =
                 Expect.equal healedBook.Title.Value "Valid Update 2" "Book title should evolve to the latest valid event"
             finally
                 setAnomalyHandler prevHandler
+
+        testTask "AutoRecoveryAnomalyHandler heals a poisoned aggregate stream asynchronously via NoOp patch on evolve failure" {
+            let storage = MemoryStorage() :> IEventStore<string>
+            let bookId = Guid.NewGuid()
+            let title = Title.New "Initial Title"
+
+            let initialBook =
+                { Book.New TenantId.Default title [] [] [] None Category.Other [] (Year.New 2024) (Isbn.NewEmpty()) None with
+                    BookId = BookId bookId }
+
+            let setInitRes =
+                storage.SetInitialAggregateState bookId Book.Version Book.StorageName initialBook.Serialize
+            Expect.isOk setInitRes "Initial state setup should succeed"
+
+            let newTitle1 = Title.New "Valid Update 1"
+            let ev1 = (TitleUpdated (newTitle1, DateTime.UtcNow)).Serialize
+            let ev2_poison = "{\"InvalidPayload\": \"poison_pill_that_fails_evolve\"}"
+            let newTitle2 = Title.New "Valid Update 2"
+            let ev3 = (TitleUpdated (newTitle2, DateTime.UtcNow)).Serialize
+
+            let addRes =
+                storage.AddAggregateEventsMd 0 Book.Version Book.StorageName bookId "md" [ ev1; ev2_poison; ev3 ]
+            Expect.isOk addRes "Adding raw events to stream should succeed"
+
+            let recoveryHandler = AutoRecoveryAnomalyHandler(storage, NullLogger<AutoRecoveryAnomalyHandler>.Instance)
+            let prevHandler = currentAnomalyHandler
+            setAnomalyHandler recoveryHandler
+
+            try
+                let! firstRead = StateView.getAggregateFreshStateAsync<Book, BookEvent, string> bookId storage None
+                Expect.isError firstRead "Initial async read halts when the anomaly was encountered"
+
+                let! secondRead = StateView.getAggregateFreshStateAsync<Book, BookEvent, string> bookId storage None
+                Expect.isOk secondRead "Second async read must succeed on the healed stream"
+
+                let (_, healedBook) = secondRead |> Result.get
+                Expect.equal healedBook.Title.Value "Valid Update 2" "Book title should evolve to the latest valid event"
+            finally
+                setAnomalyHandler prevHandler
+        }
     ]
 
