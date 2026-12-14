@@ -60,26 +60,7 @@
                             {
                                 <a href="@clickUrl" class="notif-content-wrapper text-decoration-none text-dark">
                                     <div class="notif-icon-box">
-                                        @if (notif.Title.Contains("Public Request"))
-                                        {
-                                            <i class="bi bi-globe text-info"></i>
-                                        }
-                                        else if (notif.Title.Contains("Invite") || notif.Title.Contains("Onboarding"))
-                                        {
-                                            <i class="bi bi-envelope-open text-primary"></i>
-                                        }
-                                        else if (notif.Title.Contains("Request"))
-                                        {
-                                            <i class="bi bi-person-plus text-warning"></i>
-                                        }
-                                        else if (notif.Title.Contains("Approved"))
-                                        {
-                                            <i class="bi bi-check-circle text-success"></i>
-                                        }
-                                        else
-                                        {
-                                            <i class="bi bi-bell text-secondary"></i>
-                                        }
+                                        <i class="bi @GetNotificationIconClass(notif.Title)"></i>
                                     </div>
                                     <div class="notif-details">
                                         <h5 class="notif-title">@notif.Title</h5>
@@ -92,26 +73,7 @@
                             {
                                 <div class="notif-content-wrapper text-dark">
                                     <div class="notif-icon-box">
-                                        @if (notif.Title.Contains("Public Request"))
-                                        {
-                                            <i class="bi bi-globe text-info"></i>
-                                        }
-                                        else if (notif.Title.Contains("Invite") || notif.Title.Contains("Onboarding"))
-                                        {
-                                            <i class="bi bi-envelope-open text-primary"></i>
-                                        }
-                                        else if (notif.Title.Contains("Request"))
-                                        {
-                                            <i class="bi bi-person-plus text-warning"></i>
-                                        }
-                                        else if (notif.Title.Contains("Approved"))
-                                        {
-                                            <i class="bi bi-check-circle text-success"></i>
-                                        }
-                                        else
-                                        {
-                                            <i class="bi bi-bell text-secondary"></i>
-                                        }
+                                        <i class="bi @GetNotificationIconClass(notif.Title)"></i>
                                     </div>
                                     <div class="notif-details">
                                         <h5 class="notif-title">@notif.Title</h5>
@@ -171,6 +133,15 @@
 </div>
 
 @code {
+    private static string GetNotificationIconClass(string title) => title switch
+    {
+        _ when title.Contains("Public Request") => "bi-globe text-info",
+        _ when title.Contains("Invite") || title.Contains("Onboarding") => "bi-envelope-open text-primary",
+        _ when title.Contains("Request") => "bi-person-plus text-warning",
+        _ when title.Contains("Approved") => "bi-check-circle text-success",
+        _ => "bi-bell text-secondary"
+    };
+
     [Parameter] public string? currentUrl { get; set; }
 
     private string GetCurrentUserIdString()

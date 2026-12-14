@@ -195,21 +195,9 @@
                                             </div>
                                         </div>
                                         <div class="flex-shrink-0 text-end d-flex align-items-center gap-2">
-                                            @if (item.AvailabilityStatus == BookLibrary.Shared.Commons.AvailabilityStatus.Available)
+                                            @if (GetAvailabilityBadge(item.AvailabilityStatus) is { } badge)
                                             {
-                                                <span class="badge bg-success-subtle text-success small rounded-pill px-2 py-1"><i class="bi bi-check-circle me-1"></i>@L["Available"]</span>
-                                            }
-                                            else if (item.AvailabilityStatus == BookLibrary.Shared.Commons.AvailabilityStatus.Reserved)
-                                            {
-                                                <span class="badge bg-warning-subtle text-warning small rounded-pill px-2 py-1"><i class="bi bi-clock-history me-1"></i>@L["Reserved"]</span>
-                                            }
-                                            else if (item.AvailabilityStatus == BookLibrary.Shared.Commons.AvailabilityStatus.NotAvailable)
-                                            {
-                                                <span class="badge bg-danger-subtle text-danger small rounded-pill px-2 py-1"><i class="bi bi-x-circle me-1"></i>@L["NotAvailable"]</span>
-                                            }
-                                            else if (item.AvailabilityStatus == BookLibrary.Shared.Commons.AvailabilityStatus.Consultable)
-                                            {
-                                                <span class="badge bg-info-subtle text-info small rounded-pill px-2 py-1"><i class="bi bi-eye me-1"></i>@L["Consultable"]</span>
+                                                <span class="badge @badge.BadgeClass small rounded-pill px-2 py-1"><i class="bi @badge.IconClass me-1"></i>@badge.Label</span>
                                             }
                                             <a href="/book-view/@item.BookId" 
                                                class="btn btn-sm btn-link text-muted p-1 hover-primary"
@@ -632,22 +620,26 @@
     private Coordinates? userCoordinates = null;
     private bool isLoadingTenants = false;
 
+    private (string BadgeClass, string IconClass, string Label)? GetAvailabilityBadge(AvailabilityStatus status) =>
+        status switch
+        {
+            { IsAvailable: true } => ("bg-success-subtle text-success", "bi-check-circle", L["Available"]),
+            { IsReserved: true } => ("bg-warning-subtle text-warning", "bi-clock-history", L["Reserved"]),
+            { IsNotAvailable: true } => ("bg-danger-subtle text-danger", "bi-x-circle", L["NotAvailable"]),
+            { IsConsultable: true } => ("bg-info-subtle text-info", "bi-eye", L["Consultable"]),
+            _ => null
+        };
+
     private async Task<UserContext> GetUserContextAsync()
     {
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
         var context = blazorBookLibrary.Shared.ConverterUtils.fromClaimsPrincipal(authState.User);
-        if (_currentTenant != null && !_currentTenant.Equals(TenantId.Default))
+        _userContext = (_currentTenant, TenantState.CurrentTenant) switch
         {
-            _userContext = context.WithNewTenant(_currentTenant);
-        }
-        else if (TenantState.CurrentTenant != null)
-        {
-            _userContext = context.WithNewTenant(TenantState.CurrentTenant.TenantId);
-        }
-        else
-        {
-            _userContext = context;
-        }
+            (not null, _) when !_currentTenant.Equals(TenantId.Default) => context.WithNewTenant(_currentTenant),
+            (_, not null) => context.WithNewTenant(TenantState.CurrentTenant.TenantId),
+            _ => context
+        };
         return _userContext;
     }
 
@@ -1071,24 +1063,17 @@
                 criteriaList.Add(SearchCriteria.searchByDistributionPoints(dpIds));
             }
 
-            if (sbnSearchMode == "hasSbn")
+            BookSearchCriteria? sbnCriteria = (sbnSearchMode, !string.IsNullOrWhiteSpace(searchBookSbnCode)) switch
             {
-                criteriaList.Add(SearchCriteria.searchHasSbnCode);
-            }
-            else if (sbnSearchMode == "missingSbn")
+                ("hasSbn", _) => SearchCriteria.searchHasSbnCode,
+                ("missingSbn", _) => SearchCriteria.searchMissingSbnCode,
+                ("exact", true) => SearchCriteria.searchByExactSbnCode(searchBookSbnCode),
+                (_, true) => SearchCriteria.searchBySbnCode(searchBookSbnCode),
+                _ => null
+            };
+            if (sbnCriteria is not null)
             {
-                criteriaList.Add(SearchCriteria.searchMissingSbnCode);
-            }
-            else if (!string.IsNullOrWhiteSpace(searchBookSbnCode))
-            {
-                if (sbnSearchMode == "exact")
-                {
-                    criteriaList.Add(SearchCriteria.searchByExactSbnCode(searchBookSbnCode));
-                }
-                else
-                {
-                    criteriaList.Add(SearchCriteria.searchBySbnCode(searchBookSbnCode));
-                }
+                criteriaList.Add(sbnCriteria);
             }
 
             return SearchCriteria.composeAll(criteriaList);
@@ -1395,119 +1380,48 @@
 
         if (anyPaperInclusion)
         {
-            if (hasIsbn)
+            return await ((hasIsbn, hasEffectiveYear) switch
             {
-                var isbn = Isbn.NewInvalid(searchBookIsbn);
-                return await BookService.SearchByIsbnAsync(userContext, isbn, searchCriteria, CancellationToken.None);
-            }
-            else if (hasEffectiveYear)
-            {
-                return await BookService.SearchByYearAsync(userContext, GetYearSearch(), searchCriteria, CancellationToken.None);
-            }
-            else
-            {
-                return await BookService.GetAllAsync(userContext, searchCriteria, CancellationToken.None);
-            }
+                (true, _) => BookService.SearchByIsbnAsync(userContext, Isbn.NewInvalid(searchBookIsbn), searchCriteria, CancellationToken.None),
+                (false, true) => BookService.SearchByYearAsync(userContext, GetYearSearch(), searchCriteria, CancellationToken.None),
+                (false, false) => BookService.GetAllAsync(userContext, searchCriteria, CancellationToken.None)
+            });
         }
 
         if (hasIsbn)
         {
             var isbn = Isbn.NewInvalid(searchBookIsbn);
-            if (hasTitle)
-            {
-                return await BookService.SearchByIsbnOrTitleAsync(userContext, isbn, Title.New(searchBookTitle), searchCriteria, CancellationToken.None);
-            }
-            else
-            {
-                return await BookService.SearchByIsbnAsync(userContext, isbn, searchCriteria, CancellationToken.None);
-            }
+            return await (hasTitle
+                ? BookService.SearchByIsbnOrTitleAsync(userContext, isbn, Title.New(searchBookTitle), searchCriteria, CancellationToken.None)
+                : BookService.SearchByIsbnAsync(userContext, isbn, searchCriteria, CancellationToken.None));
         }
-        else 
+
+        bool hasCategories = searchCategoriesCriteria.Any();
+        bool hasAuthors = !IsMultiTenantMode && searchAuthorsCriteria.Any();
+
+        FSharpList<AuthorId> GetAuthorIds() => ListModule.OfSeq(searchAuthorsCriteria.Select(a => a.AuthorId));
+        FSharpList<Category> GetCategories() => ListModule.OfSeq(searchCategoriesCriteria);
+        Title GetTitle() => Title.New(searchBookTitle);
+
+        return await ((hasCategories, hasAuthors, hasTitle, hasEffectiveYear) switch
         {
-            
-            if (searchCategoriesCriteria.Any())
-            {
-                var authorIds = ListModule.OfSeq(searchAuthorsCriteria.Select(a => a.AuthorId));
-                var categories = ListModule.OfSeq(searchCategoriesCriteria);
-                var yearSearch = GetYearSearch();
-                bool hasAuthors = !IsMultiTenantMode && searchAuthorsCriteria.Any();
-                
-                if (hasAuthors)
-                {
-                    if (hasTitle && hasEffectiveYear)
-                    {
-                        return await BookService.SearchByTitleAndAuthorsAndYearAndCategoriesAsync(userContext, Title.New(searchBookTitle), authorIds, yearSearch, categories, searchCriteria, CancellationToken.None);
-                    }
-                    else if (hasTitle)
-                    {
-                        return await BookService.SearchByTitleAndAuthorsAndCategoriesAsync(userContext, Title.New(searchBookTitle), authorIds, categories, searchCriteria, CancellationToken.None);
-                    }
-                    else if (hasEffectiveYear)
-                    {
-                        return await BookService.SearchByAuthorsAndYearAndCategoriesAsync(userContext, authorIds, yearSearch, categories, searchCriteria, CancellationToken.None);
-                    }
-                    else
-                    {
-                        return await BookService.SearchByAuthorsAndCategoriesAsync(userContext, authorIds, categories, searchCriteria, CancellationToken.None);
-                    }
-                }
-                else
-                {
-                    if (hasTitle && hasEffectiveYear)
-                    {
-                        return await BookService.SearchByTitleAndYearAndCategoriesAsync(userContext, Title.New(searchBookTitle), yearSearch, categories, searchCriteria, CancellationToken.None);
-                    }
-                    else if (hasTitle)
-                    {
-                        return await BookService.SearchByTitleAndCategoriesAsync(userContext, Title.New(searchBookTitle), categories, searchCriteria, CancellationToken.None);
-                    }
-                    else if (hasEffectiveYear)
-                    {
-                        return await BookService.SearchByYearAndCategoriesAsync(userContext, yearSearch, categories, searchCriteria, CancellationToken.None); 
-                    }
-                    else
-                    {
-                        return await BookService.SearchByCategoriesAsync(userContext, categories, searchCriteria, CancellationToken.None); 
-                    }
-                }
-            }
-            else if (!IsMultiTenantMode && searchAuthorsCriteria.Any())
-            {
-                var authorIds = ListModule.OfSeq(searchAuthorsCriteria.Select(a => a.AuthorId));
-                if (hasTitle && hasEffectiveYear)
-                {
-                    return await BookService.SearchByTitleAndAuthorsAndYearAsync(userContext, Title.New(searchBookTitle), authorIds, GetYearSearch(), searchCriteria, CancellationToken.None);
-                }
-                else if (hasTitle)
-                {
-                    return await BookService.SearchByTitleAndAuthorsAsync(userContext, Title.New(searchBookTitle), authorIds, searchCriteria, CancellationToken.None);
-                }
-                else if (hasEffectiveYear)
-                {
-                    return await BookService.SearchByAuthorsAndYearAsync(userContext, authorIds, GetYearSearch(), searchCriteria, CancellationToken.None);
-                }
-                else
-                {
-                    return await BookService.SearchByAuthorsAsync(userContext, authorIds, searchCriteria, CancellationToken.None);
-                }
-            }
-            else if (hasTitle && hasEffectiveYear)
-            {
-                return await BookService.SearchByTitleAndYearAsync(userContext, Title.New(searchBookTitle), GetYearSearch(), searchCriteria, CancellationToken.None);
-            }
-            else if (hasTitle)
-            {
-                return await BookService.SearchByTitleAsync(userContext, Title.New(searchBookTitle), searchCriteria, CancellationToken.None);
-            }
-            else if (hasEffectiveYear)
-            {
-                return await BookService.SearchByYearAsync(userContext, GetYearSearch(), searchCriteria, CancellationToken.None);
-            }
-            else
-            {
-                return await BookService.GetAllAsync(userContext, searchCriteria, CancellationToken.None);
-            }
-        }
+            (true, true, true, true) => BookService.SearchByTitleAndAuthorsAndYearAndCategoriesAsync(userContext, GetTitle(), GetAuthorIds(), GetYearSearch(), GetCategories(), searchCriteria, CancellationToken.None),
+            (true, true, true, false) => BookService.SearchByTitleAndAuthorsAndCategoriesAsync(userContext, GetTitle(), GetAuthorIds(), GetCategories(), searchCriteria, CancellationToken.None),
+            (true, true, false, true) => BookService.SearchByAuthorsAndYearAndCategoriesAsync(userContext, GetAuthorIds(), GetYearSearch(), GetCategories(), searchCriteria, CancellationToken.None),
+            (true, true, false, false) => BookService.SearchByAuthorsAndCategoriesAsync(userContext, GetAuthorIds(), GetCategories(), searchCriteria, CancellationToken.None),
+            (true, false, true, true) => BookService.SearchByTitleAndYearAndCategoriesAsync(userContext, GetTitle(), GetYearSearch(), GetCategories(), searchCriteria, CancellationToken.None),
+            (true, false, true, false) => BookService.SearchByTitleAndCategoriesAsync(userContext, GetTitle(), GetCategories(), searchCriteria, CancellationToken.None),
+            (true, false, false, true) => BookService.SearchByYearAndCategoriesAsync(userContext, GetYearSearch(), GetCategories(), searchCriteria, CancellationToken.None),
+            (true, false, false, false) => BookService.SearchByCategoriesAsync(userContext, GetCategories(), searchCriteria, CancellationToken.None),
+            (false, true, true, true) => BookService.SearchByTitleAndAuthorsAndYearAsync(userContext, GetTitle(), GetAuthorIds(), GetYearSearch(), searchCriteria, CancellationToken.None),
+            (false, true, true, false) => BookService.SearchByTitleAndAuthorsAsync(userContext, GetTitle(), GetAuthorIds(), searchCriteria, CancellationToken.None),
+            (false, true, false, true) => BookService.SearchByAuthorsAndYearAsync(userContext, GetAuthorIds(), GetYearSearch(), searchCriteria, CancellationToken.None),
+            (false, true, false, false) => BookService.SearchByAuthorsAsync(userContext, GetAuthorIds(), searchCriteria, CancellationToken.None),
+            (false, false, true, true) => BookService.SearchByTitleAndYearAsync(userContext, GetTitle(), GetYearSearch(), searchCriteria, CancellationToken.None),
+            (false, false, true, false) => BookService.SearchByTitleAsync(userContext, GetTitle(), searchCriteria, CancellationToken.None),
+            (false, false, false, true) => BookService.SearchByYearAsync(userContext, GetYearSearch(), searchCriteria, CancellationToken.None),
+            (false, false, false, false) => BookService.GetAllAsync(userContext, searchCriteria, CancellationToken.None)
+        });
     }
 
     private void CancelAutocompleteToken()
@@ -1633,26 +1547,21 @@
             return;
         }
 
-        if (e.Key == "ArrowDown")
+        switch (e.Key)
         {
-            activeSuggestionIndex = (activeSuggestionIndex + 1) % autocompleteSuggestions.Count;
-        }
-        else if (e.Key == "ArrowUp")
-        {
-            activeSuggestionIndex = activeSuggestionIndex <= 0 ? autocompleteSuggestions.Count - 1 : activeSuggestionIndex - 1;
-        }
-        else if (e.Key == "Enter")
-        {
-            if (activeSuggestionIndex >= 0 && activeSuggestionIndex < autocompleteSuggestions.Count)
-            {
-                var selected = autocompleteSuggestions[activeSuggestionIndex];
-                await SelectSuggestion(selected);
-            }
-        }
-        else if (e.Key == "Escape")
-        {
-            showAutocompleteDropdown = false;
-            activeSuggestionIndex = -1;
+            case "ArrowDown":
+                activeSuggestionIndex = (activeSuggestionIndex + 1) % autocompleteSuggestions.Count;
+                break;
+            case "ArrowUp":
+                activeSuggestionIndex = activeSuggestionIndex <= 0 ? autocompleteSuggestions.Count - 1 : activeSuggestionIndex - 1;
+                break;
+            case "Enter" when activeSuggestionIndex >= 0 && activeSuggestionIndex < autocompleteSuggestions.Count:
+                await SelectSuggestion(autocompleteSuggestions[activeSuggestionIndex]);
+                break;
+            case "Escape":
+                showAutocompleteDropdown = false;
+                activeSuggestionIndex = -1;
+                break;
         }
     }
 

@@ -323,26 +323,10 @@ else
                             </TemplateColumn>
 
                             <TemplateColumn Title="@L["ArchivalStatus"]" SortBy=@sortAvailability Align="Align.End" Class="col-available pe-5">
-                                @if (context.Book.AvailabilityStatus == BookLibrary.Shared.Commons.AvailabilityStatus.Available)
-                                {
-                                    <span class="text-success small fw-bold"><i class="bi bi-check-circle-fill me-2" style="font-size: 0.5rem;"></i>@L["Available"]</span>
+                                @{
+                                    var statusDisplay = GetAvailabilityDisplay(context.Book.AvailabilityStatus);
                                 }
-                                else if (context.Book.AvailabilityStatus == BookLibrary.Shared.Commons.AvailabilityStatus.Reserved)
-                                {
-                                    <span class="text-warning small fw-bold"><i class="bi bi-circle-fill me-2" style="font-size: 0.5rem;"></i>@L["Reserved"]</span>
-                                }
-                                else if (context.Book.AvailabilityStatus == BookLibrary.Shared.Commons.AvailabilityStatus.NotAvailable)
-                                {
-                                    <span class="text-danger small fw-bold"><i class="bi bi-circle-fill me-2" style="font-size: 0.5rem;"></i>@L["NotAvailable"]</span>
-                                }
-                                else if (context.Book.AvailabilityStatus == BookLibrary.Shared.Commons.AvailabilityStatus.Consultable)
-                                {
-                                    <span class="text-info small fw-bold"><i class="bi bi-circle-fill me-2" style="font-size: 0.5rem;"></i>@L["Consultable"]</span>
-                                }
-                                else 
-                                {
-                                    <span class="text-muted small fw-bold"><i class="bi bi-circle-fill me-2" style="font-size: 0.5rem;"></i>@L["Unspecified"]</span>
-                                }
+                                <span class="@statusDisplay.TextClass small fw-bold"><i class="bi @statusDisplay.IconClass me-2" style="font-size: 0.5rem;"></i>@statusDisplay.Label</span>
                             </TemplateColumn>
                         </QuickGrid>
                         @{
@@ -1182,6 +1166,16 @@ else
 }
 
 @code {
+    private (string TextClass, string IconClass, string Label) GetAvailabilityDisplay(AvailabilityStatus status) =>
+        status switch
+        {
+            { IsAvailable: true } => ("text-success", "bi-check-circle-fill", L["Available"]),
+            { IsReserved: true } => ("text-warning", "bi-circle-fill", L["Reserved"]),
+            { IsNotAvailable: true } => ("text-danger", "bi-circle-fill", L["NotAvailable"]),
+            { IsConsultable: true } => ("text-info", "bi-circle-fill", L["Consultable"]),
+            _ => ("text-muted", "bi-circle-fill", L["Unspecified"])
+        };
+
     [CascadingParameter]
     private Task<AuthenticationState> AuthenticationStateTask { get; set; } = default!;
 
@@ -2685,16 +2679,15 @@ else
     {
         if (descriptionGenerationCount >= 3) return;
         
-        PartialBookDataMatch? bookData = null;
         var authors = selectedAuthors.Select(a => a.Name.Value).ToList();
         var fsAuthors = ListModule.OfSeq(authors);
-        
-        if (!string.IsNullOrWhiteSpace(_newBookIsbn) && !string.IsNullOrWhiteSpace(_newBookTitle))
-            bookData = PartialBookDataMatch.NewAll(_newBookIsbn, _newBookTitle, fsAuthors);
-        else if (!string.IsNullOrWhiteSpace(_newBookIsbn))
-            bookData = PartialBookDataMatch.NewAuthorAndIsbn(_newBookIsbn, fsAuthors);
-        else if (!string.IsNullOrWhiteSpace(_newBookTitle))
-            bookData = PartialBookDataMatch.NewTitleAndAuthor(_newBookTitle, fsAuthors);
+        PartialBookDataMatch? bookData = (!string.IsNullOrWhiteSpace(_newBookIsbn), !string.IsNullOrWhiteSpace(_newBookTitle)) switch
+        {
+            (true, true) => PartialBookDataMatch.NewAll(_newBookIsbn, _newBookTitle, fsAuthors),
+            (true, false) => PartialBookDataMatch.NewAuthorAndIsbn(_newBookIsbn, fsAuthors),
+            (false, true) => PartialBookDataMatch.NewTitleAndAuthor(_newBookTitle, fsAuthors),
+            (false, false) => null
+        };
 
         if (bookData == null)
         {

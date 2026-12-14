@@ -334,31 +334,25 @@
             return;
         }
 
-        if (e.Key == "ArrowDown")
+        switch (e.Key)
         {
-            activeSuggestionIndex = (activeSuggestionIndex + 1) % autocompleteSuggestions.Count;
-        }
-        else if (e.Key == "ArrowUp")
-        {
-            activeSuggestionIndex = activeSuggestionIndex <= 0 ? autocompleteSuggestions.Count - 1 : activeSuggestionIndex - 1;
-        }
-        else if (e.Key == "Enter")
-        {
-            if (activeSuggestionIndex >= 0 && activeSuggestionIndex < autocompleteSuggestions.Count)
-            {
-                var selected = autocompleteSuggestions[activeSuggestionIndex];
-                await SelectSuggestion(selected);
-            }
-            else
-            {
+            case "ArrowDown":
+                activeSuggestionIndex = (activeSuggestionIndex + 1) % autocompleteSuggestions.Count;
+                break;
+            case "ArrowUp":
+                activeSuggestionIndex = activeSuggestionIndex <= 0 ? autocompleteSuggestions.Count - 1 : activeSuggestionIndex - 1;
+                break;
+            case "Enter" when activeSuggestionIndex >= 0 && activeSuggestionIndex < autocompleteSuggestions.Count:
+                await SelectSuggestion(autocompleteSuggestions[activeSuggestionIndex]);
+                break;
+            case "Enter":
                 showAutocompleteDropdown = false;
                 await PerformSearch();
-            }
-        }
-        else if (e.Key == "Escape")
-        {
-            showAutocompleteDropdown = false;
-            activeSuggestionIndex = -1;
+                break;
+            case "Escape":
+                showAutocompleteDropdown = false;
+                activeSuggestionIndex = -1;
+                break;
         }
     }
 
