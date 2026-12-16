@@ -22,18 +22,19 @@
 
 ```
 Solution.sln
-├── Solution.Shared/          # Domain aggregates, shared interfaces, details composition
-│   ├── Domain/               # Aggregate definitions (event-sourced objects)
-│   ├── Details/Details.fs    # Composed read-model types (joining multiple aggregates)
+├── Solution.Shared/          # Pure domain entities, shared interfaces, details composition
+│   ├── Domain/               # Pure domain records (no Sharpino/persistence members)
+│   ├── Details/Details.fs    # Composed read-model types (joining multiple entities)
 │   ├── Services/             # Service interfaces (IXxxService)
 │   ├── Commons.fs            # Value objects, IDs, shared domain types
 │   └── Resources/            # Localization .resx files
 │
 ├── Solution.Server/          # F# server-side backend
-│   ├── Domain/               # Commands and Events per aggregate
+│   ├── Domain/               # Aggregate wrappers, Events, and Commands (compiled in that order)
 │   │   └── Xxx/
-│   │       ├── Commands.fs
-│   │       └── Events.fs
+│   │       ├── XxxAggregate.fs
+│   │       ├── Events.fs
+│   │       └── Commands.fs
 │   ├── Services/             # Service implementations
 │   │   ├── XxxService.fs
 │   │   └── DetailsService.fs # Cross-aggregate read-model service
@@ -261,44 +262,75 @@ if Guid.TryParse(userIdStr, out var userGuid) then
 
 ---
 
-## 3. Aggregate (Event-Sourced Object) — `Shared/Domain/Xxx.fs`
+## 3. Pure Domain Model & Aggregate Wrapper (Separation of Concerns)
 
-Each **aggregate** (also called: event-sourced object, domain object, stream root) lives in the **Shared project** so it can be referenced by both the Server and Client.
+The architecture separates **pure domain entities** from **event-sourcing infrastructure**:
 
-### Naming & Identity Conventions
+1. **Pure Domain Entity** (`Shared/Slices/Xxx/Xxx.fs` or `Shared/Domain/Xxx.fs`) lives in the **Shared project** so it can be referenced by both the Server and Client. It is a pure immutable F# record containing only domain fields, constructors, and state transition methods returning `Result<'T, string>` — with **zero** Sharpino, `StorageName`, `Version`, or JSON serialization members.
+2. **Aggregate Infrastructure Wrapper** (`Server/Slices/Xxx/XxxAggregate.fs`) lives in the **Server project** as a single-case discriminated union wrapping the pure domain entity (`type ReviewAggregate = | ReviewAggregate of Review`). It carries all Sharpino persistence contracts and schema upcasting logic.
 
-Every aggregate **must** declare:
+### Aggregate Wrapper Contract (`Server`)
+
+Every `<Xxx>Aggregate` wrapper **must** declare:
+- `member this.Value` — unwraps the pure domain entity (`let (ReviewAggregate review) = this in review`)
+- `member this.Id = this.Value.XxxId.Value` — Guid-based identity
 - `static member StorageName = "_Xxx"` — base name used to compose PostgreSQL table and function names
 - `static member Version = "_01"` — version prefix used in table and function names
-- `static member SnapshotsInterval = N` — how many events between snapshots
-- `member this.Id = this.XxxId.Value` — Guid-based identity
-- `member this.Serialize` / `static member Deserialize` — JSON round-trip using shared `jsonOptions`
+- `member this.Serialize` — serializes `this.Value` (the pure domain record) using shared `jsonOptions`
+- `static member Deserialize` — deserializes the domain record (with optional fallback to versioned upcast records like `Book001.Upcast()`) and wraps it in `<Xxx>Aggregate |> Ok`
 
-### Aggregate Example
+### Pure Domain Example (`Shared`)
 
 ```fsharp
-namespace MyDomain
+namespace BookLibrary.Domain
+open BookLibrary.Shared.Commons
+open System
 
 type Review =
     {
+        TenantId: TenantId
         ReviewId: ReviewId
         BookId: BookId
         UserId: UserId
         Comment: string
+        Date: DateTime
         Hidden: bool
+        Edited: bool
         ApprovalStatus: ApprovalStatus
     }
     with
-        static member StorageName = "_Review"   // → tables: events_01_Review, snapshots_01_Review
-        static member Version = "_01"
-        member this.Id = this.ReviewId.Value
-        member this.Serialize = JsonSerializer.Serialize(this, jsonOptions)
-        static member Deserialize json = ...
-        // domain methods returning Result<'T, string>
-        member this.Approve dateTime = { this with ApprovalStatus = Approved dateTime } |> Ok
+        static member New (tenantId: TenantId) (bookId: BookId) (userId: UserId) (comment: string) (dateTime: DateTime) = ...
+        member this.Approve (dateTime: DateTime) =
+            { this with ApprovalStatus = ApprovalStatus.Approved dateTime } |> Ok
 ```
 
-> **Rule:** All mutable state transitions return `Result<Aggregate, string>`, never throw.
+### Aggregate Wrapper Example (`Server`)
+
+```fsharp
+namespace BookLibrary.Domain
+
+open System.Text.Json
+open BookLibrary.Shared.Commons
+
+type ReviewAggregate =
+    | ReviewAggregate of Review
+
+    member this.Value = let (ReviewAggregate review) = this in review
+    member this.Id = this.Value.ReviewId.Value
+    static member StorageName = "_Review"   // → tables: events_01_Review, snapshots_01_Review
+    static member Version = "_01"
+    member this.Serialize = (this.Value, jsonOptions) |> JsonSerializer.Serialize
+
+    static member Deserialize(data: string) =
+        try
+            JsonSerializer.Deserialize<Review>(data, jsonOptions)
+            |> ReviewAggregate
+            |> Ok
+        with ex ->
+            sprintf "Failed to deserialize review: %s" ex.Message |> Error
+```
+
+> **Rule:** All domain state transitions return `Result<Entity, string>`, never throw. Never put Sharpino persistence members or `System.Text.Json` dependencies into `Shared` domain records. In `Server.fsproj`, compile `<Xxx>Aggregate.fs` before `Events.fs` and `Commands.fs`.
 
 ---
 
@@ -311,9 +343,9 @@ YYYYMMDDHHMMSS_create_AggregateName.sql
 
 ### What the Migration Creates
 
-The table and function names are composed from `Version + StorageName` of the aggregate:
+The table and function names are composed from `Version + StorageName` declared on the `<Xxx>Aggregate` wrapper in `Server`:
 
-| Aggregate static member | Example value |
+| Aggregate wrapper static member | Example value |
 |---|---|
 | `Version` | `"_01"` |
 | `StorageName` | `"_Review"` |
@@ -330,7 +362,7 @@ The table and function names are composed from `Version + StorageName` of the ag
 - `insert_01_Review_aggregate_event_and_return_id(event_in, aggregate_id)`
 - `insert_md_01_Review_aggregate_event_and_return_id(event_in, aggregate_id, distance, md)`
 
-> **Rule:** When adding a new aggregate, create both the F# type (with `StorageName` + `Version`) and the corresponding migration that uses the same naming. They must be in sync.
+> **Rule:** When adding a new aggregate, create the pure domain record in `Shared`, the `<Xxx>Aggregate` wrapper in `Server` (with `StorageName` + `Version`), and the corresponding migration that uses the same naming. They must be in sync.
 
 ---
 
@@ -340,54 +372,55 @@ Each aggregate gets its own folder in `Server/Domain/` containing exactly two fi
 
 ### `Commands.fs`
 
-Defines a discriminated union implementing `AggregateCommand<Aggregate, Event>`:
+Defines a discriminated union implementing `AggregateCommand<XxxAggregate, Event>`:
 
 ```fsharp
 type ReviewCommand =
     | Approve of DateTime
     | Reject of DateTime
-    | Edit of string
-    | Hide
-    | Show
+    | Edit of string * DateTime
+    | Hide of DateTime
+    | Show of DateTime
 
-    interface AggregateCommand<Review, ReviewEvent> with
-        member this.Execute (review: Review) =
+    interface AggregateCommand<ReviewAggregate, ReviewEvent> with
+        member this.Execute (reviewAggregate: ReviewAggregate) =
+            let review = reviewAggregate.Value
             match this with
             | Approve dateTime ->
                 review.Approve dateTime
-                |> Result.map (fun r -> (r, [ReviewApproved dateTime]))
+                |> Result.map (fun r -> (ReviewAggregate r, [ReviewEvent.Approved dateTime]))
             | ...
         member this.Undoer = None
 ```
 
 ### `Events.fs`
 
-Defines a discriminated union implementing `AggregateEvent<Aggregate>`:
+Defines a discriminated union implementing `Event<XxxAggregate>`:
 
 ```fsharp
 type ReviewEvent =
-    | ReviewApproved of DateTime
-    | ReviewRejected of DateTime
-    | ReviewEdited of string
-    | ReviewHidden
-    | ReviewShown
+    | Approved of DateTime
+    | Rejected of DateTime
+    | Edited of string * DateTime
+    | Hidden of DateTime
+    | Shown of DateTime
 
-    interface AggregateEvent<Review> with
-        member this.Process (review: Review) =
+    interface Event<ReviewAggregate> with
+        member this.Process (reviewAggregate: ReviewAggregate) =
+            let review = reviewAggregate.Value
             match this with
-            | ReviewApproved dateTime -> review.Approve dateTime
+            | Approved dateTime -> review.Approve dateTime
             | ...
+            |> Result.map ReviewAggregate
 ```
 
-> **Rule:** Each command produces a `(newState, events list)` tuple. Each event replays deterministically on the aggregate.
-
-> **Rule:** Each event, in its `Process` method, calls directly the aggregate's method that transforms the state and returns a result.
+> **Rule:** Each command unwraps `aggregate.Value`, delegates to the pure domain method, and returns `(XxxAggregate updated, events list)`. Each event unwraps `aggregate.Value`, calls the pure domain method, and maps the result back into `XxxAggregate`.
 
 ---
 
 ## 6. Service Interfaces — `Shared/Services/IXxxService.fs`
 
-Service interfaces live in the **Shared project** and are consumed by both the Server implementation and the Blazor UI (via DI injection).
+Service interfaces live in the **Shared project** and are consumed by both the Server implementation and the Blazor UI (via DI injection). They always accept and return pure domain types (`Review`), never `*Aggregate` wrappers.
 
 ```fsharp
 namespace MyApp.Shared.Services
@@ -407,23 +440,23 @@ type IReviewService =
 
 Service implementations live in the **Server project** and receive:
 - `IEventStore<string>` — the Sharpino PostgreSQL event store
-- `AggregateViewerAsync2<TAgg>` — typed stream state reader (see below)
+- `AggregateViewerAsync2<TAggregate>` — typed stream state reader (see below)
 - Optional: other service interfaces as collaborators
 
 ### Aggregate State Reading Pattern
 
 ```fsharp
-// Built during service construction — one viewer per aggregate type
+// Built during service construction — one viewer per aggregate wrapper type
 let bookViewerAsync =
-    getAggregateStorageFreshStateViewerAsync<Book, BookEvent, string> eventStore
+    getAggregateStorageFreshStateViewerAsync<BookAggregate, BookEvent, string> eventStore
 
 // Usage inside service methods:
 let! book =
     bookViewerAsync (Some ct) bookId.Value
-    |> TaskResult.map snd       // snd = the aggregate state (fst = version)
+    |> TaskResult.map (fun (_, b) -> b.Value)  // unwrap BookAggregate to pure Book
 ```
 
-> **Rule:** Always use `AggregateViewerAsync2<TAgg>` (the async variant) and always call with `(Some ct)` for cancellation support.
+> **Rule:** Always use `AggregateViewerAsync2<TAggregate>` (the async variant) and always call with `(Some ct)` for cancellation support.
 
 ### Multi-Aggregate Command Pattern
 
@@ -432,19 +465,19 @@ When a business operation must update multiple aggregates atomically, use Sharpi
 ```fsharp
 // Two aggregates updated in one transaction:
 let! result =
-    runInitAndTwoAggregateCommandsMd<Book, BookEvent, User, UserEvent, string, Reservation>
+    runInitAndTwoAggregateCommandsMd<BookAggregate, BookEvent, User, UserEvent, string, ReservationAggregate>
         book.Id
         user.Id
         eventStore
         messageSenders
-        reservation      // initial aggregate to persist (e.g. a new Reservation)
-        ""               // metadata
+        (ReservationAggregate reservation)      // initial aggregate wrapper to persist
+        ""                                      // metadata
         addReservationToBookCommand
         addReservationToUserCommand
 
 // Delete one + update two:
 let! result =
-    runDeleteAndTwoAggregateCommandsMd<Reservation, ReservationEvent, Book, BookEvent, User, UserEvent, string>
+    runDeleteAndTwoAggregateCommandsMd<ReservationAggregate, ReservationEvent, BookAggregate, BookEvent, User, UserEvent, string>
         eventStore messageSenders ""
         reservationId.Value book.Id user.Id
         removeReservationFromBook removeReservationFromUser
@@ -543,7 +576,7 @@ member private this.GetRefreshableBookDetailsAsync(bookId: BookId, ?ct: Cancella
                 fun (ct: Option<CancellationToken>) ->
                     taskResult {
                         let ct = ct |> Option.defaultValue CancellationToken.None
-                        let! book = bookViewerAsync (Some ct) bookId.Value |> TaskResult.map snd
+                        let! book = bookViewerAsync (Some ct) bookId.Value |> TaskResult.map (fun (_, b) -> b.Value)
                         let! authors = ...
                         return { Book = book; Authors = authors; ... }
                     }
@@ -734,7 +767,7 @@ if (!featureEnabled) {
 | `Editor` | `_01` | `_Editor` | `..._create_Editor.sql` |
 | `IsbnRegistry` | `_01` | `_IsbnRegistry` | `..._create_isbn_registry.sql` |
 
-> **Rule:** The PostgreSQL table `events_{Version}{StorageName}` must always match the aggregate's static members. If you bump `Version`, create a new migration.
+> **Rule:** The PostgreSQL table `events_{Version}{StorageName}` must always match the static members on the `<Aggregate>Aggregate` wrapper in `Server`. If you bump `Version`, create a new migration.
 
 ---
 
@@ -791,9 +824,10 @@ let sql = "SELECT book_id FROM item_embeddings_projections
 
 - [ ] Add `NewAggId` (single-case DU wrapping `Guid`) to `Shared/Commons.fs`
 - [ ] Add any new domain value objects to `Shared/Commons.fs` (string wrappers, enumerations, composite value objects)
-- [ ] Create `Shared/Domain/NewAgg.fs` — define the F# record using the new value object IDs, with `StorageName`, `Version`, `SnapshotsInterval`, `Id`, `Serialize`, `Deserialize`
-- [ ] Create `Server/Domain/NewAgg/Commands.fs` — `NewAggCommand` DU implementing `AggregateCommand<NewAgg, NewAggEvent>`
-- [ ] Create `Server/Domain/NewAgg/Events.fs` — `NewAggEvent` DU implementing `AggregateEvent<NewAgg>`
+- [ ] Create pure domain record `Shared/Slices/NewAgg/NewAgg.fs` — define the F# record using the new value object IDs and pure domain methods (no Sharpino/JSON members)
+- [ ] Create aggregate wrapper `Server/Slices/NewAgg/NewAggAggregate.fs` — single-case DU wrapping `NewAgg` with `Value`, `Id`, `StorageName`, `Version`, `Serialize`, `Deserialize` (and add it to `Server.fsproj` before `Events.fs` and `Commands.fs`)
+- [ ] Create `Server/Slices/NewAgg/Events.fs` — `NewAggEvent` DU implementing `Event<NewAggAggregate>`
+- [ ] Create `Server/Slices/NewAgg/Commands.fs` — `NewAggCommand` DU implementing `AggregateCommand<NewAggAggregate, NewAggEvent>`
 - [ ] Create `Server/db/migrations/TIMESTAMP_create_NewAgg.sql` — tables and functions using `{Version}{StorageName}` naming
 - [ ] Create `Shared/Details/Details.fs` additions — `NewAggDetails` type if cross-aggregate composition is needed
 - [ ] Create `Server/Details.fs` addition — `RefreshableNewAggDetails` wrapping the details type

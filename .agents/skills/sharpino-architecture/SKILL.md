@@ -11,15 +11,15 @@ Compact architectural specification and canonical code skeletons for building fe
 
 ## 1. Architectural Invariants
 
-1. **Total Domain Purity & Determinism**: Aggregates and domain entities are pure, immutable F# records without I/O, database dependencies, or non-deterministic calls. Timestamps (`DateTime`) and identifiers (`Guid`) are injected as arguments via commands.
+1. **Total Domain Purity & Determinism**: Domain entities in `Shared` are pure, immutable F# records without I/O, database dependencies, Sharpino contracts, JSON serialization, or non-deterministic calls. Infrastructure persistence contracts (`Id`, `StorageName`, `Version`, `Serialize`, `Deserialize`, and schema upcasting) live separately in `<Entity>Aggregate` wrapper DUs in `Server`. Timestamps (`DateTime`) and identifiers (`Guid`) are injected as arguments via commands.
 2. **Result-Driven Control Flow**: Domain mutations return `Result<'T, string>`; service methods return `Task<Result<'T, string>>` (or `TaskResult<'T, string>`). Never throw exceptions for expected domain errors; use `FsToolkit.ErrorHandling` (`result { ... }`, `taskResult { ... }`).
 3. **Multi-Tenant Boundary Isolation**: Aggregates bound to a circuit carry `TenantId: TenantId`. Service operations require `context: UserContext`, verify tenant authorization via `userTenantResolverService` and `Security.check*`, and ensure entity-tenant alignment before mutation.
 4. **Command-Event Sourced Transitions**:
-   - Commands implement `AggregateCommand<TAgg, TEvent>`: validate business invariants and emit events `Result<TAgg * TEvent list, string>`.
-   - Events implement `Event<TAgg>`: rehydrate state via `Process: TAgg -> Result<TAgg, string>` deterministically.
-   - Schema evolution uses versioned DUs or upcast records (`TAgg001.Upcast()`) in `Deserialize`.
+   - Commands implement `AggregateCommand<TAggregate, TEvent>` (e.g., `AggregateCommand<ItemAggregate, ItemEvent>`): unwrap `.Value`, validate business invariants on the pure domain entity, re-wrap the updated entity in `TAggregate`, and emit `Result<TAggregate * TEvent list, string>`.
+   - Events implement `Event<TAggregate>`: unwrap `.Value`, rehydrate state deterministically via the pure domain entity methods, and map the result back into `TAggregate`.
+   - Schema evolution uses versioned DUs or upcast records (`Item001.Upcast()`) alongside `<Entity>Aggregate` in `Server`, never in `Shared`.
 5. **Aggregate Boundary & Isolation**: Aggregates never hold direct references to other aggregate roots; foreign relationships exist strictly via identity value objects (`TAggId`). Multi-aggregate transactional atomicity is coordinated via Sharpino command runners (`runTwoAggregateCommandsMdAsync`).
-6. **Dual-Model CQRS**: Write operations evolve state strictly via event streams (`runAggregateCommandMdAsync`, `runInitAsync`). Read operations query streams via `AggregateViewerAsync2<TAgg>` or composite read models (`Details.fs`) wrapped in `RefreshableAsync<'T>` with `DetailsCache` invalidation.
+6. **Dual-Model CQRS**: Write operations evolve state strictly via event streams (`runAggregateCommandMdAsync`, `runInitAsync`). Read operations query streams via `AggregateViewerAsync2<TAggregate>` (unwrapping `.Value` to obtain the pure domain entity) or composite read models (`Details.fs`) wrapped in `RefreshableAsync<'T>` with `DetailsCache` invalidation.
 7. **Auxiliary Store Decoupling & Ghosting**: Secondary projections (e.g. `pgvector` for semantic embeddings, ASP.NET Identity) are downstream views reconciled with the event store. Deletion of personal identities follows the GDPR "Ghosting" pattern (anonymizing Identity, retaining aggregate ID references in event history).
 
 ---
@@ -34,6 +34,7 @@ Compact architectural specification and canonical code skeletons for building fe
 - **NEVER bypass the Event Store**: No direct SQL `INSERT`/`UPDATE` on aggregate tables. All state evolution occurs via Sharpino command execution.
 - **NEVER nest aggregate roots**: Do not embed aggregate records within other aggregates. Use ID references.
 - **NEVER physically delete records with event history**: Apply the Ghosting pattern for user departure to preserve event stream integrity.
+- **NEVER leak persistence/Sharpino concerns into `Shared` domain models**: Do not place `StorageName`, `Version`, `Id`, `Serialize`, `Deserialize`, `System.Text.Json`, or legacy upcast types in `Shared` domain records. Conversely, never expose `*Aggregate` wrapper types in `Shared` service interfaces (`I<Entity>Service`), read models (`Details.fs`), or Blazor UI components.
 
 ---
 
@@ -43,13 +44,14 @@ Compact architectural specification and canonical code skeletons for building fe
 |---|---|---|---|
 | **Identity VO** | `Shared/Slices/Common/Commons.fs` | `<Aggregate>Id` | `type XxxId = XxxId of Guid with static member New() ... member this.Value` |
 | **Domain VO** | `Shared/Slices/Common/Commons.fs` | `<Concept>` | Single/Multi-case DU or record with validation returning `Result<'T, string>` |
-| **Aggregate** | `Shared/Slices/<Feature>/<Aggregate>.fs` | `<Aggregate>` | Pure record; Sharpino members: `Id`, `StorageName = "_xxx"`, `Version = "_01"`, `SnapshotsInterval = N`, `Serialize`, `Deserialize` |
-| **Command** | `Server/Slices/<Feature>/Commands.fs` | `<Aggregate>Command` | DU with imperative verbs (`AddXxx`, `UpdateXxx`); implements `AggregateCommand<TAgg, TEvent>` |
-| **Event** | `Server/Slices/<Feature>/Events.fs` | `<Aggregate>Event` | DU with past-tense verbs (`XxxAdded`, `XxxUpdated`); implements `Event<TAgg>` + JSON ser/deser |
-| **Read Model** | `Shared/Slices/Details/Details.fs` | `<Aggregate>Details` | Pure record joining multiple aggregates / VOs for UI consumption |
-| **Cached Model**| `Server/Slices/Details/Details.fs` | `Refreshable<Agg>Details` | Record with `Refresher: Option<CancellationToken> -> TaskResult<...>` implementing `RefreshableAsync` |
-| **Service Contract** | `Shared/Slices/<Feature>/I<Agg>Service.fs`| `I<Agg>Service` | Interface taking `context: UserContext`, `?ct: CancellationToken`, returning `TaskResult<'T, string>` |
-| **Service Impl** | `Server/Slices/<Feature>/<Agg>Service.fs` | `<Agg>Service` | Class consuming `IEventStore<string>`, `MessageSenders`, `AggregateViewerAsync2<TAgg>`, `IUserTenantResolverService` |
+| **Domain Entity** | `Shared/Slices/<Feature>/<Entity>.fs` | `<Entity>` | Pure immutable F# record with constructors (`New`) and pure mutation methods returning `Result<'T, string>`; no Sharpino or JSON members |
+| **Aggregate Wrapper** | `Server/Slices/<Feature>/<Entity>Aggregate.fs` | `<Entity>Aggregate` | Single-case DU (`type XxxAggregate = \| XxxAggregate of Xxx`) with `Value`, `Id`, `StorageName = "_xxx"`, `Version = "_01"`, `Serialize` (serializes `this.Value`), `Deserialize`, and optional upcast types (`Xxx001`). Compiled in `.fsproj` before `Events.fs` and `Commands.fs` |
+| **Command** | `Server/Slices/<Feature>/Commands.fs` | `<Entity>Command` | DU with imperative verbs (`AddXxx`, `UpdateXxx`); implements `AggregateCommand<TAggregate, TEvent>` |
+| **Event** | `Server/Slices/<Feature>/Events.fs` | `<Entity>Event` | DU with past-tense verbs (`XxxAdded`, `XxxUpdated`); implements `Event<TAggregate>` + JSON ser/deser |
+| **Read Model** | `Shared/Slices/Details/Details.fs` | `<Entity>Details` | Pure record joining multiple domain entities / VOs for UI consumption |
+| **Cached Model**| `Server/Slices/Details/Details.fs` | `Refreshable<Entity>Details` | Record with `Refresher: Option<CancellationToken> -> TaskResult<...>` implementing `RefreshableAsync` |
+| **Service Contract** | `Shared/Slices/<Feature>/I<Entity>Service.fs`| `I<Entity>Service` | Interface taking `context: UserContext`, `?ct: CancellationToken`, returning `TaskResult<'T, string>` (using pure domain entities, never `*Aggregate`) |
+| **Service Impl** | `Server/Slices/<Feature>/<Entity>Service.fs` | `<Entity>Service` | Class consuming `IEventStore<string>`, `MessageSenders`, `AggregateViewerAsync2<TAggregate>`, `IUserTenantResolverService` |
 | **Migration** | `Server/db/migrations/` | `YYYYMMDDHHMMSS_create_<agg>.sql` | Tables, sequences, indexes, and PL/pgSQL functions for event/snapshot append and optimistic locking |
 
 ---
@@ -73,14 +75,12 @@ type ItemName =
         member this.Value = match this with ItemName v -> v
 ```
 
-### 4.2 Aggregate Root (`Shared/Slices/<Feature>/<Aggregate>.fs`)
+### 4.2 Pure Domain Entity (`Shared/Slices/<Feature>/<Entity>.fs`)
 ```fsharp
 namespace BookLibrary.Domain
 
 open System
-open System.Text.Json
 open FsToolkit.ErrorHandling
-open Sharpino
 open BookLibrary.Shared.Commons
 
 type Item =
@@ -100,19 +100,39 @@ type Item =
         member this.Deactivate (dateTime: DateTime) : Result<Item, string> =
             if not this.IsActive then Error "Item is already inactive"
             else Ok { this with IsActive = false }
-
-        // Sharpino contract members
-        member this.Id = this.ItemId.Value
-        static member Version = "_01"
-        static member StorageName = "_item"
-        static member SnapshotsInterval = 50
-        member this.Serialize = JsonSerializer.Serialize(this, jsonOptions)
-        static member Deserialize (data: string) : Result<Item, string> =
-            try JsonSerializer.Deserialize<Item>(data, jsonOptions) |> Ok
-            with ex -> Error $"Deserialization error: {ex.Message}"
 ```
 
-### 4.3 Command DU (`Server/Slices/<Feature>/Commands.fs`)
+### 4.3 Aggregate Infrastructure Wrapper (`Server/Slices/<Feature>/<Entity>Aggregate.fs`)
+```fsharp
+namespace BookLibrary.Domain
+
+open System.Text.Json
+open BookLibrary.Shared.Commons
+
+type ItemAggregate =
+    | ItemAggregate of Item
+
+    member this.Value = let (ItemAggregate item) = this in item
+    member this.Id = this.Value.ItemId.Value
+    static member StorageName = "_item"
+    static member Version = "_01"
+    member this.Serialize = (this.Value, jsonOptions) |> JsonSerializer.Serialize
+
+    static member Deserialize(data: string) =
+        try
+            JsonSerializer.Deserialize<Item>(data, jsonOptions)
+            |> ItemAggregate
+            |> Ok
+        with ex ->
+            sprintf "Failed to deserialize item: %s" ex.Message |> Error
+```
+
+> [!NOTE]
+> - `Serialize` serializes `this.Value` (the pure domain record) and `Deserialize` deserializes `<Item>` then wraps it in `ItemAggregate`, keeping PostgreSQL snapshots clean and backward-compatible.
+> - Schema evolution upcast records (e.g., `Item001` with `Upcast() : Item`) live in this file and are tried as fallback in `Deserialize`.
+> - In `blazorBookLibrary.Server.fsproj`, `<Entity>Aggregate.fs` must be listed before `Events.fs` and `Commands.fs`.
+
+### 4.4 Command DU (`Server/Slices/<Feature>/Commands.fs`)
 ```fsharp
 namespace BookLibrary.Domain
 
@@ -124,19 +144,20 @@ type ItemCommand =
     | Rename of newName: ItemName * DateTime
     | Deactivate of DateTime
 
-    interface AggregateCommand<Item, ItemEvent> with
-        member this.Execute (item: Item) =
+    interface AggregateCommand<ItemAggregate, ItemEvent> with
+        member this.Execute (itemAggregate: ItemAggregate) =
+            let item = itemAggregate.Value
             match this with
             | Rename (newName, dt) ->
                 item.Rename newName dt
-                |> Result.map (fun updated -> updated, [ItemRenamed (newName, dt)])
+                |> Result.map (fun updated -> ItemAggregate updated, [ItemRenamed (newName, dt)])
             | Deactivate dt ->
                 item.Deactivate dt
-                |> Result.map (fun updated -> updated, [ItemDeactivated dt])
+                |> Result.map (fun updated -> ItemAggregate updated, [ItemDeactivated dt])
         member this.Undoer = None
 ```
 
-### 4.4 Event DU (`Server/Slices/<Feature>/Events.fs`)
+### 4.5 Event DU (`Server/Slices/<Feature>/Events.fs`)
 ```fsharp
 namespace BookLibrary.Domain
 
@@ -149,11 +170,13 @@ type ItemEvent =
     | ItemRenamed of newName: ItemName * DateTime
     | ItemDeactivated of DateTime
 
-    interface Event<Item> with
-        member this.Process (item: Item) : Result<Item, string> =
+    interface Event<ItemAggregate> with
+        member this.Process (itemAggregate: ItemAggregate) : Result<ItemAggregate, string> =
+            let item = itemAggregate.Value
             match this with
             | ItemRenamed (newName, dt) -> item.Rename newName dt
             | ItemDeactivated dt -> item.Deactivate dt
+            |> Result.map ItemAggregate
 
     member this.Serialize = JsonSerializer.Serialize(this, jsonOptions)
     static member Deserialize (data: string) : Result<ItemEvent, string> =
@@ -161,7 +184,8 @@ type ItemEvent =
         with ex -> Error ex.Message
 ```
 
-### 4.5 Service Interface (`Shared/Slices/<Feature>/I<Aggregate>Service.fs`)
+### 4.6 Service Interface (`Shared/Slices/<Feature>/I<Entity>Service.fs`)
+Service contracts expose pure domain entities, never `*Aggregate` wrappers.
 ```fsharp
 namespace BookLibrary.Shared.Services
 
@@ -187,7 +211,7 @@ type IItemService =
         -> Task<Result<Item, string>>
 ```
 
-### 4.6 Service Implementation (`Server/Slices/<Feature>/<Aggregate>Service.fs`)
+### 4.7 Service Implementation (`Server/Slices/<Feature>/<Entity>Service.fs`)
 ```fsharp
 namespace BookLibrary.Services
 
@@ -208,15 +232,15 @@ type ItemService
     (
         eventStore: IEventStore<string>,
         messageSenders: MessageSenders,
-        itemViewerAsync: AggregateViewerAsync2<Item>,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        itemViewerAsync: AggregateViewerAsync2<ItemAggregate>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         userTenantResolverService: IUserTenantResolverService
     ) =
 
     let checkAuthorization (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (Some ct) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (Some ct) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
@@ -225,7 +249,8 @@ type ItemService
             let ct = defaultArg ct CancellationToken.None
             taskResult {
                 let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-                let! (_, item) = itemViewerAsync (Some ct) itemId.Value
+                let! (_, itemAgg) = itemViewerAsync (Some ct) itemId.Value
+                let item = itemAgg.Value
                 do! item.TenantId = tenantId |> Result.ofBool "Tenant mismatch"
                 return item
             }
@@ -236,7 +261,7 @@ type ItemService
                 let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
                 do! checkAuthorization context ct
                 let item = Item.New tenantId name
-                do! runInitAsync<Item, ItemEvent, string> eventStore messageSenders item (Some ct)
+                do! runInitAsync<ItemAggregate, ItemEvent, string> eventStore messageSenders (ItemAggregate item) (Some ct)
                 return item.ItemId
             }
 
@@ -247,7 +272,7 @@ type ItemService
                 do! checkAuthorization context ct
                 let cmd = ItemCommand.Rename (newName, DateTime.UtcNow)
                 return!
-                    runAggregateCommandMdAsync<Item, ItemEvent, string>
+                    runAggregateCommandMdAsync<ItemAggregate, ItemEvent, string>
                         itemId.Value
                         eventStore
                         messageSenders
@@ -257,7 +282,7 @@ type ItemService
             }
 ```
 
-### 4.7 Details Read Model & Cache Wrapper (`Shared` & `Server`)
+### 4.8 Details Read Model & Cache Wrapper (`Shared` & `Server`)
 ```fsharp
 // Shared/Slices/Details/Details.fs
 type ItemDetails =
@@ -278,7 +303,7 @@ type RefreshableItemDetails =
         member this.RefreshAsync ct = this.RefreshAsync ct
 ```
 
-### 4.8 SQL Migration for Aggregates (`Server/db/migrations/TIMESTAMP_create_<name>.sql`)
+### 4.9 SQL Migration for Aggregates (`Server/db/migrations/TIMESTAMP_create_<name>.sql`)
 
 Sharpino event store requires an exact table schema, identity sequences, indexes, and **mandatory PL/pgSQL functions** for event appending and optimistic locking. Direct `INSERT` statements are never used by Sharpino; the runtime calls these stored procedures directly.
 
@@ -522,7 +547,7 @@ GRANT ALL ON SEQUENCE public.snapshots_01_item_id_seq TO safe;
 
 ---
 
-### 4.9 Context Streams vs. Template Automation
+### 4.10 Context Streams vs. Template Automation
 
 #### Context Stream (Singleton / Linear Stream)
 When an entity is not keyed per aggregate instance (e.g. system configurations, global singletons), Sharpino uses a **Context Stream**:
