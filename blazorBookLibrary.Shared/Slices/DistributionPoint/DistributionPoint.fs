@@ -46,7 +46,6 @@ type DistributionPoint =
 
 
     member this.Id = this.DistributionPointId.Value
-    static member SnapshotsInterval = 50
     static member StorageName = "_DistributionPoint"
     static member Version = "_01"
     member this.Serialize = (this, jsonOptions) |> JsonSerializer.Serialize

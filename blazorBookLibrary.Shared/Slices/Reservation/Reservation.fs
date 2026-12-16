@@ -117,7 +117,6 @@ type Reservation =
     member this.IsPending = this.Status = ReservationStatus.Pending
 
     member this.Id = this.ReservationId.Value
-    static member SnapshotsInterval = 50
     static member StorageName = "_Reservation"
     static member Version = "_01"
     member this.Serialize = (this, jsonOptions) |> JsonSerializer.Serialize

@@ -81,7 +81,6 @@ type Loan = {
             }
 
     member this.Id = this.LoanId.Value
-    static member SnapshotsInterval = 50
     static member StorageName = "_Loan"
     static member Version = "_01"
     member this.Serialize = 

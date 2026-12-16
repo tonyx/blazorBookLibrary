@@ -511,7 +511,6 @@ type Tenant =
         | _ -> Error "Tenant must be deactivated to be scheduled for deletion"
 
     member this.Id = this.TenantId.Value
-    static member SnapshotsInterval = 100
     static member StorageName = "_Tenant"
     static member Version = "_01"
 

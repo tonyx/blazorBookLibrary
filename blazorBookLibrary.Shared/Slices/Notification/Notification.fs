@@ -34,7 +34,6 @@ type Notification =
             { this with IsRead = true } |> Ok
 
         member this.Id = this.NotificationId.Value
-        static member SnapshotsInterval = 50
         static member StorageName = "_Notification"
         static member Version = "_01"
         member this.Serialize =

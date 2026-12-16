@@ -128,7 +128,6 @@ type Author =
     member this.Editable = not (this.Sealed.IsSealed(DateTime.UtcNow))
 
     member this.Id = this.AuthorId.Value
-    static member SnapshotsInterval = 50
     static member StorageName = "_Author"
     static member Version = "_01"
     member this.Serialize = (this, jsonOptions) |> JsonSerializer.Serialize

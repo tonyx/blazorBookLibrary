@@ -57,7 +57,6 @@ type Review =
             { this with ApprovalStatus = ApprovalStatus.Rejected dateTime } |> Ok
 
         member this.Id = this.ReviewId.Value
-        static member SnapshotsInterval = 50
         static member StorageName = "_Review"
         static member Version = "_01"
 

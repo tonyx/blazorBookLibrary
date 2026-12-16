@@ -47,7 +47,6 @@ type Editor = {
         } 
         |> Ok
     member this.Id = this.EditorId.Value
-    static member SnapshotsInterval = 50
     static member StorageName = "_Editor"
     static member Version = "_01"
     member this.Serialize = 

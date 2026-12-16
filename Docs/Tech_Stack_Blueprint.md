@@ -289,7 +289,6 @@ type Review =
         ApprovalStatus: ApprovalStatus
     }
     with
-        static member SnapshotsInterval = 50
         static member StorageName = "_Review"   // → tables: events_01_Review, snapshots_01_Review
         static member Version = "_01"
         member this.Id = this.ReviewId.Value
