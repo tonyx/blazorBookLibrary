@@ -8,13 +8,15 @@ open System.Text.Json
 type NotificationEvent =
     | NoOp
     | ReadMarked
-    interface Event<Notification> with
-        member this.Process (notification: Notification) : Result<Notification, string> =
+    interface Event<NotificationAggregate> with
+        member this.Process (notificationAggregate: NotificationAggregate) : Result<NotificationAggregate, string> =
+            let notification = notificationAggregate.Value
             match this with
             | NoOp ->
                 Ok notification
             | ReadMarked ->
                 notification.MarkAsRead ()
+            |> Result.map NotificationAggregate
 
     static member Deserialize (x: string): Result<NotificationEvent, string> =
         try

@@ -1,9 +1,7 @@
 namespace BookLibrary.Domain
 
-open System.Text.Json
 open FsToolkit.ErrorHandling
 open BookLibrary.Shared.Commons
-open Sharpino
 open System
 
 type PatronRole =
@@ -67,13 +65,13 @@ type Tenant =
                 this.Patrons
                 |> List.exists (fun (u, _) -> u = userId)
                 |> not
-                |> Result.ofBool "User is already a patron of this library"
+                |> Result.requireTrue "User is already a patron of this library"
 
             do!
                 this.JoinRequests
                 |> List.contains userId
                 |> not
-                |> Result.ofBool "User has already requested to join this library"
+                |> Result.requireTrue "User has already requested to join this library"
 
             return
                 { this with
@@ -85,7 +83,7 @@ type Tenant =
             do!
                 this.JoinRequests
                 |> List.contains userId
-                |> Result.ofBool "Join request not found"
+                |> Result.requireTrue "Join request not found"
 
             return
                 { this with
@@ -98,7 +96,7 @@ type Tenant =
             do!
                 this.JoinRequests
                 |> List.contains userId
-                |> Result.ofBool "Join request not found"
+                |> Result.requireTrue "Join request not found"
 
             return
                 { this with
@@ -119,7 +117,7 @@ type Tenant =
                 this.Tags
                 |> List.exists (fun t -> t = tag)
                 |> not
-                |> Result.ofBool "Tag already exists"
+                |> Result.requireTrue "Tag already exists"
 
             return { this with Tags = this.Tags @ [ tag ] }
         }
@@ -129,7 +127,7 @@ type Tenant =
             do!
                 this.Tags
                 |> List.exists (fun t -> t = tag)
-                |> Result.ofBool "Tag does not exist"
+                |> Result.requireTrue "Tag does not exist"
 
             return
                 { this with
@@ -142,7 +140,7 @@ type Tenant =
                 this.Patrons
                 |> List.exists (fun (u, _) -> u = user)
                 |> not
-                |> Result.ofBool "User is already a patron"
+                |> Result.requireTrue "User is already a patron"
 
             return
                 { this with
@@ -155,7 +153,7 @@ type Tenant =
                 this.Patrons
                 |> List.exists (fun (u, _) -> u = user)
                 |> not
-                |> Result.ofBool "User is already a patron"
+                |> Result.requireTrue "User is already a patron"
 
             return
                 { this with
@@ -167,7 +165,7 @@ type Tenant =
             do!
                 this.InvitedPatrons
                 |> List.exists (fun (u, _) -> u = userId)
-                |> Result.ofBool "User is not an invited patron"
+                |> Result.requireTrue "User is not an invited patron"
 
             return
                 { this with
@@ -179,7 +177,7 @@ type Tenant =
             do!
                 this.InvitedPatrons
                 |> List.exists (fun (_, i) -> i = invitationCode)
-                |> Result.ofBool "User is not an invited patron"
+                |> Result.requireTrue "User is not an invited patron"
 
             let user =
                 this.InvitedPatrons |> List.find (fun (_, i) -> i = invitationCode) |> fst
@@ -195,7 +193,7 @@ type Tenant =
             do!
                 this.Patrons
                 |> List.exists (fun (u, _) -> u = user)
-                |> Result.ofBool "User is not a patron"
+                |> Result.requireTrue "User is not a patron"
 
             return
                 { this with
@@ -211,7 +209,7 @@ type Tenant =
             do!
                 this.Patrons
                 |> List.exists (fun (u, _) -> u = user)
-                |> Result.ofBool "User is not a patron"
+                |> Result.requireTrue "User is not a patron"
 
             return
                 { this with
@@ -225,7 +223,7 @@ type Tenant =
             do!
                 this.Patrons
                 |> List.exists (fun (u, _) -> u = user)
-                |> Result.ofBool "User is not a patron"
+                |> Result.requireTrue "User is not a patron"
 
             return
                 { this with
@@ -243,13 +241,13 @@ type Tenant =
             do!
                 this.Patrons
                 |> List.exists (fun (u, _) -> u = user)
-                |> Result.ofBool "User is not a patron"
+                |> Result.requireTrue "User is not a patron"
 
             do!
                 this.Patrons
                 |> List.find (fun (u, _) -> u = user)
                 |> fun (_, r) -> r.IsSuspended
-                |> Result.ofBool "Must be suspended before readmission"
+                |> Result.requireTrue "Must be suspended before readmission"
 
             return
                 { this with
@@ -263,13 +261,13 @@ type Tenant =
             do!
                 this.Patrons
                 |> List.exists (fun (u, _) -> u = user)
-                |> Result.ofBool "User is not a patron"
+                |> Result.requireTrue "User is not a patron"
 
             do!
                 this.Patrons
                 |> List.find (fun (u, _) -> u = user)
                 |> fun (_, r) -> r.IsSuspended
-                |> Result.ofBool "Must be suspended before removal"
+                |> Result.requireTrue "Must be suspended before removal"
 
             return
                 { this with
@@ -287,7 +285,7 @@ type Tenant =
             do!
                 this.Tags
                 |> List.exists (fun t -> t = oldTag)
-                |> Result.ofBool "Tag does not exist"
+                |> Result.requireTrue "Tag does not exist"
 
             return
                 { this with
@@ -304,7 +302,7 @@ type Tenant =
         result {
             do!
                 this.TenantVisibility.IsPrivate
-                |> Result.ofBool "The library must be public or private before requesting public visibility"
+                |> Result.requireTrue "The library must be public or private before requesting public visibility"
 
             return
                 { this with
@@ -351,7 +349,7 @@ type Tenant =
         result {
             do!
                 this.GeoLocSettings.IsEnabled
-                |> Result.ofBool "Must enable geo-location settings"
+                |> Result.requireTrue "Must enable geo-location settings"
             return 
                 {
                     this with
@@ -418,7 +416,7 @@ type Tenant =
                 this.PartnerApiKeys
                 |> List.exists (fun k -> k.PartnerId = userId)
                 |> not
-                |> Result.ofBool $"Partner key already exists for user {userId.Value}"
+                |> Result.requireTrue $"Partner key already exists for user {userId.Value}"
             return
                 { this with
                     PartnerApiKeys = this.PartnerApiKeys |> List.append [ partnerApiKey ] }
@@ -429,7 +427,7 @@ type Tenant =
             do!
                 this.PartnerApiKeys
                 |> List.exists (fun k -> k.Key = catalogApiKey)
-                |> Result.ofBool $"Partner key {catalogApiKey} does not exist"
+                |> Result.requireTrue $"Partner key {catalogApiKey} does not exist"
 
             let updatedKeys =
                 this.PartnerApiKeys
@@ -445,7 +443,7 @@ type Tenant =
             do!
                 this.PartnerApiKeys
                 |> List.exists (fun k -> k = partnerApiKey)
-                |> Result.ofBool $"Partner key {partnerApiKey} does not exist"
+                |> Result.requireTrue $"Partner key {partnerApiKey} does not exist"
 
             let updatedKeys =
                 this.PartnerApiKeys
@@ -509,18 +507,6 @@ type Tenant =
                 TenantState = TenantState.ScheduledForDeletion date }
             |> Ok
         | _ -> Error "Tenant must be deactivated to be scheduled for deletion"
-
-    member this.Id = this.TenantId.Value
-    static member StorageName = "_Tenant"
-    static member Version = "_01"
-
-    member this.Serialize = (this, jsonOptions) |> JsonSerializer.Serialize
-
-    static member Deserialize (data: string) =
-        try
-            (data, jsonOptions) |> JsonSerializer.Deserialize<Tenant> |> Ok
-        with ex ->
-            Error $"Error in deserializing {data} - {ex.Message}"
 
 [<AutoOpen>]
 module UserContextTenantExtensions =

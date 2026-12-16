@@ -28,14 +28,14 @@ type LoanService
     (
         eventStore: IEventStore<string>,
         messageSenders: MessageSenders,
-        bookViewerAsync: AggregateViewerAsync2<Book>,
-        authorViewerAsync: AggregateViewerAsync2<Author>,
-        editorViewerAsync: AggregateViewerAsync2<Editor>,
-        reservationViewerAsync: AggregateViewerAsync2<Reservation>,
-        loanViewerAsync: AggregateViewerAsync2<Loan>,
+        bookViewerAsync: AggregateViewerAsync2<BookAggregate>,
+        authorViewerAsync: AggregateViewerAsync2<AuthorAggregate>,
+        editorViewerAsync: AggregateViewerAsync2<EditorAggregate>,
+        reservationViewerAsync: AggregateViewerAsync2<ReservationAggregate>,
+        loanViewerAsync: AggregateViewerAsync2<LoanAggregate>,
         userViewerAsync: AggregateViewerAsync2<User>,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
-        distributionPointViewerAsync: AggregateViewerAsync2<DistributionPoint>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
+        distributionPointViewerAsync: AggregateViewerAsync2<DistributionPointAggregate>,
         userTenantResolverService: IUserTenantResolverService,
         reservationService: IReservationService,
         usersService: IUserService,
@@ -50,14 +50,14 @@ type LoanService
     let checkIsGlobalAdminOrTenantManager (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
     let checkIsGlobalAdminOrTenantManagerOrSelf (context: UserContext) (ct: CancellationToken) (userId: UserId) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManagerOrSelf tenant context userId
         }
 
@@ -65,7 +65,7 @@ type LoanService
         taskResult {
             let ct = defaultArg ct CancellationToken.None
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! book = bookViewerAsync (Some ct) loan.BookId.Value |> TaskResult.map snd
+            let! book = bookViewerAsync (Some ct) loan.BookId.Value |> TaskResult.map (fun (_, b) -> b.Value)
 
             do!
                 book.TenantId = tenantId
@@ -77,7 +77,8 @@ type LoanService
                 book.Availability.CanCirculate
                 |> Result.ofBool "This book is not available for loan"
 
-            let! (_, tenant) = tenantViewerAsync (ct |> Some) tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync (ct |> Some) tenantId.Value
+            let tenant = tenantAgg.Value
 
             match loan.Patron with
             | Guest _ ->
@@ -96,17 +97,17 @@ type LoanService
                 | Some dpId ->
                     taskResult {
                         let! (_, dp) = distributionPointViewerAsync (ct |> Some) dpId.Value
-                        return dp.Name.Value
+                        return dp.Value.Name.Value
                     }
 
             let setCurrentLoanCommand = BookCommand.SetCurrentLoan(loan.LoanId, dateTime)
 
             let! result =
-                runInitAndAggregateCommandMdAsync<Book, BookEvent, Loan, string>
-                    book.Id
+                runInitAndAggregateCommandMdAsync<BookAggregate, BookEvent, LoanAggregate, string>
+                    book.BookId.Value
                     eventStore
                     messageSenders
-                    loan
+                    (LoanAggregate loan)
                     ""
                     setCurrentLoanCommand
                     (ct |> Some)
@@ -121,7 +122,7 @@ type LoanService
                         context,
                         patronUserId,
                         tenantId,
-                        Some $"/loans/{loan.Id}",
+                        Some $"/loans/{loan.LoanId.Value}",
                         ct
                     )
                     |> Task.map (fun _ -> Ok ())
@@ -132,7 +133,7 @@ type LoanService
                 ()
 
             let key = DetailsCacheKey.OfType typeof<RefreshableTenantDetails> tenantId.Value
-            DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| loan.Id |] key
+            DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| loan.LoanId.Value |] key
             let! _ = DetailsCache.Instance.RefreshDependentDetailsAsync(loan.BookId.Value, Some ct)
 
             return result
@@ -141,7 +142,7 @@ type LoanService
     member this.GetLoanAsync(context: UserContext, id: LoanId, ?ct: CancellationToken) : TaskResult<Loan, string> =
         taskResult {
             let ct = defaultArg ct CancellationToken.None
-            let! loan = loanViewerAsync (Some ct) id.Value |> TaskResult.map snd
+            let! loan = loanViewerAsync (Some ct) id.Value |> TaskResult.map (fun (_, l) -> l.Value)
             match loan.Patron with
             | RegisteredUser patronUserId ->
                 do! checkIsGlobalAdminOrTenantManagerOrSelf context ct patronUserId
@@ -162,8 +163,8 @@ type LoanService
                         taskResult {
                             let ct = ct |> Option.defaultValue CancellationToken.None
                             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-                            let! loan = loanViewerAsync (ct |> Some) loanId.Value |> TaskResult.map snd
-                            let! book = bookViewerAsync (ct |> Some) loan.BookId.Value |> TaskResult.map snd
+                            let! loan = loanViewerAsync (ct |> Some) loanId.Value |> TaskResult.map (fun (_, l) -> l.Value)
+                            let! book = bookViewerAsync (ct |> Some) loan.BookId.Value |> TaskResult.map (fun (_, b) -> b.Value)
                             let! userDetail =
                                 match loan.Patron with
                                 | RegisteredUser patronUserId ->
@@ -187,8 +188,8 @@ type LoanService
 
                     let keyDependencies =
                         match loanDetails.UserDetails with
-                        | Some u -> [ loanId.Value; loanDetails.Book.Id; u.User.Id ]
-                        | None -> [ loanId.Value; loanDetails.Book.Id ]
+                        | Some u -> [ loanId.Value; loanDetails.Book.BookId.Value; u.User.Id ]
+                        | None -> [ loanId.Value; loanDetails.Book.BookId.Value ]
 
                     return
                         { LoanDetails = loanDetails
@@ -207,8 +208,8 @@ type LoanService
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             let! result =
-                StateView.getAllAggregateStatesAsync<Loan, LoanEvent, string> eventStore (ct |> Some)
-                |> TaskResult.map (fun x -> x |> List.map snd)
+                StateView.getAllAggregateStatesAsync<LoanAggregate, LoanEvent, string> eventStore (ct |> Some)
+                |> TaskResult.map (fun x -> x |> List.map (fun (_, l) -> l.Value))
 
             return result |> List.filter (fun l -> l.TenantId = tenantId)
         }
@@ -221,14 +222,14 @@ type LoanService
             do! checkIsGlobalAdminOrTenantManagerOrSelf context ct userId
 
             let! result =
-                StateView.getAllFilteredAggregateStatesAsync<Loan, LoanEvent, string>
-                    (fun (loan: Loan) ->
-                        match loan.Patron with
-                        | RegisteredUser u -> loan.TenantId = tenantId && u = userId
+                StateView.getAllFilteredAggregateStatesAsync<LoanAggregate, LoanEvent, string>
+                    (fun (loan: LoanAggregate) ->
+                        match loan.Value.Patron with
+                        | RegisteredUser u -> loan.Value.TenantId = tenantId && u = userId
                         | Guest _ -> false)
                     eventStore
                     (ct |> Some)
-                |> TaskResult.map (fun x -> x |>> snd)
+                |> TaskResult.map (fun x -> x |>> (fun (_, l) -> l.Value))
 
             return result
         }
@@ -239,15 +240,15 @@ type LoanService
             do! checkIsGlobalAdminOrTenantManager context ct
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
-            let isUnarchivedForTenant (loan: Loan) =
-                loan.TenantId = tenantId && not loan.LoanStatus.IsArchived
+            let isUnarchivedForTenant (loan: LoanAggregate) =
+                loan.Value.TenantId = tenantId && not loan.Value.LoanStatus.IsArchived
 
             let! result =
-                StateView.getAllFilteredAggregateStatesAsync<Loan, LoanEvent, string>
+                StateView.getAllFilteredAggregateStatesAsync<LoanAggregate, LoanEvent, string>
                     isUnarchivedForTenant
                     eventStore
                     (ct |> Some)
-                |> TaskResult.map (fun x -> x |> List.map snd)
+                |> TaskResult.map (fun x -> x |> List.map (fun (_, l) -> l.Value))
 
             return result
         }
@@ -257,15 +258,16 @@ type LoanService
         =
         taskResult {
             let ct = defaultArg ct CancellationToken.None
-            let! loan = loanViewerAsync (Some ct) loanId.Value |> TaskResult.map snd
-            let! book = bookViewerAsync (Some ct) loan.BookId.Value |> TaskResult.map snd
-            let! (_, tenant) = tenantViewerAsync (Some ct) loan.TenantId.Value
+            let! loan = loanViewerAsync (Some ct) loanId.Value |> TaskResult.map (fun (_, l) -> l.Value)
+            let! book = bookViewerAsync (Some ct) loan.BookId.Value |> TaskResult.map (fun (_, b) -> b.Value)
+            let! (_, tenantAgg) = tenantViewerAsync (Some ct) loan.TenantId.Value
+            let tenant = tenantAgg.Value
 
             let! distributionPointName =
                 match book.DistributionPoint with
                 | Some distributionPointId ->
                     distributionPointViewerAsync (Some ct) distributionPointId.Value
-                    |> TaskResult.map (fun (_, x) -> x.Name)
+                    |> TaskResult.map (fun (_, x) -> x.Value.Name)
                 | None -> taskResult { return NonEmptyName(localizer.GetString("Unspecified").Value) }
 
             let releaseLoanCommand = BookCommand.ReleaseLoan(loanId, dateTime)
@@ -277,9 +279,9 @@ type LoanService
                 let userReleaseLoanCommandr = UserCommand.ReleaseLoan(loanId)
                 printf "XXXX 100 running release lona async\n"
                 let! result =
-                    runThreeAggregateCommandsMdAsync<Book, BookEvent, Loan, LoanEvent, User, UserEvent, string>
-                        book.Id
-                        loan.Id
+                    runThreeAggregateCommandsMdAsync<BookAggregate, BookEvent, LoanAggregate, LoanEvent, User, UserEvent, string>
+                        book.BookId.Value
+                        loan.LoanId.Value
                         user.Id
                         eventStore
                         messageSenders
@@ -295,7 +297,7 @@ type LoanService
                         context,
                         patronUserId,
                         loan.TenantId,
-                        Some $"/loans/{loan.Id}/release",
+                        Some $"/loans/{loan.LoanId.Value}/release",
                         ct
                     )
                     |> Task.map (fun _ -> Ok ())
@@ -309,9 +311,9 @@ type LoanService
                 do! checkIsGlobalAdminOrTenantManager context ct
                 printf "XXXX 100 running release guest loan async\n"
                 let! result =
-                    runTwoNAggregateCommandsMdAsync<Book, BookEvent, Loan, LoanEvent, string>
-                        [ book.Id ]
-                        [ loan.Id ]
+                    runTwoNAggregateCommandsMdAsync<BookAggregate, BookEvent, LoanAggregate, LoanEvent, string>
+                        [ book.BookId.Value ]
+                        [ loan.LoanId.Value ]
                         eventStore
                         messageSenders
                         ""
@@ -332,14 +334,14 @@ type LoanService
             do! checkIsGlobalAdminOrTenantManagerOrSelf context ct userId
 
             let! loans =
-                StateView.getAllFilteredAggregateStatesAsync<Loan, LoanEvent, string>
+                StateView.getAllFilteredAggregateStatesAsync<LoanAggregate, LoanEvent, string>
                     (fun loan ->
-                        match loan.Patron with
-                        | RegisteredUser u -> u = userId && loan.TenantId = tenantId
+                        match loan.Value.Patron with
+                        | RegisteredUser u -> u = userId && loan.Value.TenantId = tenantId
                         | Guest _ -> false)
                     eventStore
                     (ct |> Some)
-                |> TaskResult.map (fun x -> x |> List.map snd)
+                |> TaskResult.map (fun x -> x |> List.map (fun (_, l) -> l.Value))
 
             return loans
         }
@@ -355,7 +357,7 @@ type LoanService
         let ct = defaultArg ct CancellationToken.None
 
         taskResult {
-            let! reservation = reservationViewerAsync (Some ct) reservationId.Value |> TaskResult.map snd
+            let! reservation = reservationViewerAsync (Some ct) reservationId.Value |> TaskResult.map (fun (_, r) -> r.Value)
             let! reservationDetails = reservationService.GetReservationDetailsAsync(context, reservationId, ct)
 
             let book = reservationDetails.Book
@@ -370,7 +372,8 @@ type LoanService
 
             let! loan = reservationDetails.ToLoan now
 
-            let! (_, tenant) = tenantViewerAsync (ct |> Some) book.TenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync (ct |> Some) book.TenantId.Value
+            let tenant = tenantAgg.Value
             match reservation.Patron with
             | Guest _ ->
                 do!
@@ -394,7 +397,7 @@ type LoanService
                 | Some dpId ->
                     taskResult {
                         let! (_, dp) = distributionPointViewerAsync (ct |> Some) dpId.Value
-                        return dp.Name.Value
+                        return dp.Value.Name.Value
                     }
 
             let! result =
@@ -405,21 +408,21 @@ type LoanService
                             UserCommand.LoanFromReservation(loan.LoanId, reservationId)
                         let! res =
                             runInitAndThreeAggregateCommandsMdAsync<
-                                Reservation,
+                                ReservationAggregate,
                                 ReservationEvent,
-                                Book,
+                                BookAggregate,
                                 BookEvent,
                                 User,
                                 UserEvent,
                                 string,
-                                Loan
+                                LoanAggregate
                              >
-                                reservation.Id
-                                book.Id
+                                reservation.ReservationId.Value
+                                book.BookId.Value
                                 patronUserId.Value
                                 eventStore
                                 messageSenders
-                                loan
+                                (LoanAggregate loan)
                                 ""
                                 makeReservationLoaned
                                 setBookLoaned
@@ -431,7 +434,7 @@ type LoanService
                                 context,
                                 patronUserId,
                                 reservation.TenantId,
-                                Some $"/loans/{loan.Id}",
+                                Some $"/loans/{loan.LoanId.Value}",
                                 ct
                             )
                             |> Task.map (fun _ -> Ok ())
@@ -440,27 +443,27 @@ type LoanService
                     }
                 | Guest _ ->
                     runInitAndTwoAggregateCommandsMdAsync<
-                        Reservation,
+                        ReservationAggregate,
                         ReservationEvent,
-                        Book,
+                        BookAggregate,
                         BookEvent,
                         string,
-                        Loan
+                        LoanAggregate
                      >
-                        reservation.Id
-                        book.Id
+                        reservation.ReservationId.Value
+                        book.BookId.Value
                         eventStore
                         messageSenders
-                        loan
+                        (LoanAggregate loan)
                         ""
                         makeReservationLoaned
                         setBookLoaned
                         (ct |> Some)
 
-            let key = DetailsCacheKey.OfType typeof<RefreshableTenantDetails> reservation.Id
+            let key = DetailsCacheKey.OfType typeof<RefreshableTenantDetails> reservation.ReservationId.Value
 
             let updateDetails =
-                DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| loan.Id |] key
+                DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| loan.LoanId.Value |] key
 
             let! _ = DetailsCache.Instance.RefreshDependentDetailsAsync(reservation.BookId.Value, Some ct)
             return result
@@ -472,7 +475,7 @@ type LoanService
         let ct = defaultArg ct CancellationToken.None
 
         taskResult {
-            let! reservation = reservationViewerAsync (Some ct) reservationId.Value |> TaskResult.map snd
+            let! reservation = reservationViewerAsync (Some ct) reservationId.Value |> TaskResult.map (fun (_, r) -> r.Value)
             let! reservationDetails = reservationService.GetReservationDetailsAsync(context, reservationId, ct)
 
             let book = reservationDetails.Book
@@ -489,7 +492,8 @@ type LoanService
 
             let! loan = reservationDetails.ToLoan now
 
-            let! (_, tenant) = tenantViewerAsync (ct |> Some) book.TenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync (ct |> Some) book.TenantId.Value
+            let tenant = tenantAgg.Value
             match reservation.Patron with
             | Guest _ ->
                 do!
@@ -513,7 +517,7 @@ type LoanService
                 | Some dpId ->
                     taskResult {
                         let! (_, dp) = distributionPointViewerAsync (ct |> Some) dpId.Value
-                        return dp.Name.Value
+                        return dp.Value.Name.Value
                     }
 
             let! result =
@@ -524,21 +528,21 @@ type LoanService
                             UserCommand.LoanFromReservation(loan.LoanId, reservationId)
                         let! res =
                             runInitAndThreeAggregateCommandsMdAsync<
-                                Reservation,
+                                ReservationAggregate,
                                 ReservationEvent,
-                                Book,
+                                BookAggregate,
                                 BookEvent,
                                 User,
                                 UserEvent,
                                 string,
-                                Loan
+                                LoanAggregate
                              >
-                                reservation.Id
-                                book.Id
+                                reservation.ReservationId.Value
+                                book.BookId.Value
                                 patronUserId.Value
                                 eventStore
                                 messageSenders
-                                loan
+                                (LoanAggregate loan)
                                 ""
                                 verifyPickupPin
                                 setBookLoaned
@@ -550,7 +554,7 @@ type LoanService
                                 context,
                                 patronUserId,
                                 reservation.TenantId,
-                                Some $"/loans/{loan.Id}",
+                                Some $"/loans/{loan.LoanId.Value}",
                                 ct
                             )
                             |> Task.map (fun _ -> Ok ())
@@ -559,27 +563,27 @@ type LoanService
                     }
                 | Guest _ ->
                     runInitAndTwoAggregateCommandsMdAsync<
-                        Reservation,
+                        ReservationAggregate,
                         ReservationEvent,
-                        Book,
+                        BookAggregate,
                         BookEvent,
                         string,
-                        Loan
+                        LoanAggregate
                      >
-                        reservation.Id
-                        book.Id
+                        reservation.ReservationId.Value
+                        book.BookId.Value
                         eventStore
                         messageSenders
-                        loan
+                        (LoanAggregate loan)
                         ""
                         verifyPickupPin
                         setBookLoaned
                         (ct |> Some)
 
-            let key = DetailsCacheKey.OfType typeof<RefreshableTenantDetails> reservation.Id
+            let key = DetailsCacheKey.OfType typeof<RefreshableTenantDetails> reservation.ReservationId.Value
 
             let updateDetails =
-                DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| loan.Id |] key
+                DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| loan.LoanId.Value |] key
 
             let! _ = DetailsCache.Instance.RefreshDependentDetailsAsync(reservation.BookId.Value, Some ct)
             return result
@@ -596,7 +600,7 @@ type LoanService
 
         taskResult {
             do! checkIsGlobalAdminOrTenantManager context ct
-            let! reservation = reservationViewerAsync (Some ct) reservationId.Value |> TaskResult.map snd
+            let! reservation = reservationViewerAsync (Some ct) reservationId.Value |> TaskResult.map (fun (_, r) -> r.Value)
             do! reservation.IsPending |> Result.ofBool "Reservation is not pending"
             let! reservationDetails = reservationService.GetReservationDetailsAsync(context, reservationId, ct)
             let book = reservationDetails.Book
@@ -604,11 +608,11 @@ type LoanService
             do! book.NoLoan |> Result.ofBool "Book is already loaned"
 
             let! (pendingReservations: Reservation list) =
-                StateView.getAllFilteredAggregateStatesAsync<Reservation, ReservationEvent, string>
-                    (fun r -> r.BookId = reservation.BookId && r.TenantId = reservation.TenantId && r.IsPending)
+                StateView.getAllFilteredAggregateStatesAsync<ReservationAggregate, ReservationEvent, string>
+                    (fun r -> r.Value.BookId = reservation.BookId && r.Value.TenantId = reservation.TenantId && r.Value.IsPending)
                     eventStore
                     (Some ct)
-                |> TaskResult.map (List.ofSeq >> List.map snd)
+                |> TaskResult.map (List.ofSeq >> List.map (fun (_, r) -> r.Value))
 
             let firstInQueue =
                 pendingReservations
@@ -623,7 +627,8 @@ type LoanService
             let makeReservationLoaned = ReservationCommand.Loan now
             let! loan = reservationDetails.ToLoan now
 
-            let! (_, tenant) = tenantViewerAsync (ct |> Some) book.TenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync (ct |> Some) book.TenantId.Value
+            let tenant = tenantAgg.Value
             match reservation.Patron with
             | Guest _ ->
                 do!
@@ -644,7 +649,7 @@ type LoanService
                 | Some dpId ->
                     taskResult {
                         let! (_, dp) = distributionPointViewerAsync (ct |> Some) dpId.Value
-                        return dp.Name.Value
+                        return dp.Value.Name.Value
                     }
 
             let! result =
@@ -655,21 +660,21 @@ type LoanService
                             UserCommand.LoanFromReservation(loan.LoanId, reservationId)
                         let! res =
                             runInitAndThreeAggregateCommandsMdAsync<
-                                Reservation,
+                                ReservationAggregate,
                                 ReservationEvent,
-                                Book,
+                                BookAggregate,
                                 BookEvent,
                                 User,
                                 UserEvent,
                                 string,
-                                Loan
+                                LoanAggregate
                              >
-                                reservation.Id
-                                book.Id
+                                reservation.ReservationId.Value
+                                book.BookId.Value
                                 patronUserId.Value
                                 eventStore
                                 messageSenders
-                                loan
+                                (LoanAggregate loan)
                                 ""
                                 makeReservationLoaned
                                 setBookLoaned
@@ -681,7 +686,7 @@ type LoanService
                                 context,
                                 patronUserId,
                                 reservation.TenantId,
-                                Some $"/loans/{loan.Id}",
+                                Some $"/loans/{loan.LoanId.Value}",
                                 ct
                             )
                             |> Task.map (fun _ -> Ok ())
@@ -690,27 +695,27 @@ type LoanService
                     }
                 | Guest _ ->
                     runInitAndTwoAggregateCommandsMdAsync<
-                        Reservation,
+                        ReservationAggregate,
                         ReservationEvent,
-                        Book,
+                        BookAggregate,
                         BookEvent,
                         string,
-                        Loan
+                        LoanAggregate
                      >
-                        reservation.Id
-                        book.Id
+                        reservation.ReservationId.Value
+                        book.BookId.Value
                         eventStore
                         messageSenders
-                        loan
+                        (LoanAggregate loan)
                         ""
                         makeReservationLoaned
                         setBookLoaned
                         (ct |> Some)
 
-            let key = DetailsCacheKey.OfType typeof<RefreshableTenantDetails> reservation.Id
+            let key = DetailsCacheKey.OfType typeof<RefreshableTenantDetails> reservation.ReservationId.Value
 
             let updateDetails =
-                DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| loan.Id |] key
+                DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| loan.LoanId.Value |] key
 
             let! _ = DetailsCache.Instance.RefreshDependentDetailsAsync(reservation.BookId.Value, Some ct)
             return result
@@ -720,18 +725,20 @@ type LoanService
         let ct = defaultArg ct CancellationToken.None
 
         taskResult {
-            let! (_, loan) = loanViewerAsync (ct |> Some) loanId.Value
-            let! (_, tenant) = tenantViewerAsync (ct |> Some) loan.TenantId.Value
+            let! (_, loanAgg) = loanViewerAsync (ct |> Some) loanId.Value
+            let loan = loanAgg.Value
+            let! (_, tenantAgg) = tenantViewerAsync (ct |> Some) loan.TenantId.Value
+            let tenant = tenantAgg.Value
 
             do!
                 match context with
                 | UserContext.Authenticated(_, roles) when roles |> List.contains (Role.Admin) -> Ok()
                 | _ -> Error "User is not authorized to remove loan"
 
-            let predicate = fun (loan: Loan) -> not loan.InProgress
+            let predicate = fun (loan: LoanAggregate) -> not loan.Value.InProgress
 
             let! result =
-                runDeleteAsync<Loan, LoanEvent, string> eventStore messageSenders loanId.Value predicate (ct |> Some)
+                runDeleteAsync<LoanAggregate, LoanEvent, string> eventStore messageSenders loanId.Value predicate (ct |> Some)
 
             return result
         }
@@ -739,8 +746,10 @@ type LoanService
     member this.ArchiveLoanAsync(context: UserContext, loanId: LoanId, ?ct: CancellationToken) =
         taskResult {
             let ct = defaultArg ct CancellationToken.None
-            let! (_, loan) = loanViewerAsync (ct |> Some) loanId.Value
-            let! (_, tenant) = tenantViewerAsync (ct |> Some) loan.TenantId.Value
+            let! (_, loanAgg) = loanViewerAsync (ct |> Some) loanId.Value
+            let loan = loanAgg.Value
+            let! (_, tenantAgg) = tenantViewerAsync (ct |> Some) loan.TenantId.Value
+            let tenant = tenantAgg.Value
 
             do!
                 match context with
@@ -751,8 +760,8 @@ type LoanService
             let archiveCommand = LoanCommand.Archive(System.DateTime.UtcNow)
 
             let! result =
-                runAggregateCommandMdAsync<Loan, LoanEvent, string>
-                    loan.Id
+                runAggregateCommandMdAsync<LoanAggregate, LoanEvent, string>
+                    loan.LoanId.Value
                     eventStore
                     messageSenders
                     context.Metadata
@@ -781,14 +790,14 @@ type LoanService
         LoanService(
             eventStore,
             MessageSenders.NoSender,
-            getAggregateStorageFreshStateViewerAsync<Book, BookEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Author, AuthorEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Editor, EditorEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Reservation, ReservationEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Loan, LoanEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<BookAggregate, BookEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<AuthorAggregate, AuthorEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<EditorAggregate, EditorEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<ReservationAggregate, ReservationEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<LoanAggregate, LoanEvent, string> eventStore,
             getAggregateStorageFreshStateViewerAsync<User, UserEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<DistributionPoint, DistributionPointEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<DistributionPointAggregate, DistributionPointEvent, string> eventStore,
             userTenantResolverService,
             reservationService,
             usersService,

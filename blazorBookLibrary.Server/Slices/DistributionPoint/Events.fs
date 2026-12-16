@@ -12,8 +12,9 @@ type DistributionPointEvent =
     | InfoUpdated of Info
     | ReferenceUserAdded of UserId
     | ReferenceUserRemoved of UserId
-    interface Event<DistributionPoint> with
-        member this.Process (distributionPoint: DistributionPoint) : Result<DistributionPoint, string> =
+    interface Event<DistributionPointAggregate> with
+        member this.Process (distributionPointAggregate: DistributionPointAggregate) : Result<DistributionPointAggregate, string> =
+            let distributionPoint = distributionPointAggregate.Value
             match this with
             | NoOp ->
                 Ok distributionPoint
@@ -25,6 +26,7 @@ type DistributionPointEvent =
                 distributionPoint.AddReferenceUser userId
             | ReferenceUserRemoved userId ->
                 distributionPoint.RemoveReferenceUser userId
+            |> Result.map DistributionPointAggregate
 
     static member Deserialize (x: string): Result<DistributionPointEvent, string> =
         try

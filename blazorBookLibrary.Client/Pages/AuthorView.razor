@@ -144,7 +144,7 @@
                         <div class="table-responsive">
                             <QuickGrid Items="@authorDetails.Books.AsQueryable()" Pagination="@bookPagination" Class="table table-editorial align-middle mb-0">
                                 <TemplateColumn Title="@L["Title"]" SortBy="@sortTitle" Class="col-title serif fw-bold">
-                                    <a href="/book-view/@context.Id" class="text-decoration-none text-reset d-flex align-items-center gap-3 py-2">
+                                    <a href="/book-view/@context.BookId.Value" class="text-decoration-none text-reset d-flex align-items-center gap-3 py-2">
                                         <div class="bg-surface-low rounded p-2" style="width: 40px; height: 55px; display: flex; align-items: center; justify-content: center;">
                                             @if (FSharpOption<Uri>.get_IsSome(context.ImageUrl))
                                             {

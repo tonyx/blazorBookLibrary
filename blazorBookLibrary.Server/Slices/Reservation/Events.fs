@@ -17,8 +17,9 @@ type ReservationEvent =
     | PickupPinGenerated2 of string * DateTime
     | PickupPinVerified2 of DateTime
 
-    interface Event<Reservation> with
-        member this.Process(reservation: Reservation) =
+    interface Event<ReservationAggregate> with
+        member this.Process(reservationAggregate: ReservationAggregate) =
+            let reservation = reservationAggregate.Value
             match this with
             | NoOp -> Ok reservation
             | Canceled reason -> reservation.Cancel reason
@@ -29,6 +30,7 @@ type ReservationEvent =
             | ReservationLoaned dateTime -> reservation.Loan dateTime
             | PickupPinGenerated2(pinHash, expiresAt) -> reservation.GeneratePickupPin(pinHash, expiresAt)
             | PickupPinVerified2 dateTime -> reservation.VerifyPickupPinAndLoan dateTime
+            |> Result.map ReservationAggregate
 
     static member Deserialize(x: string) : Result<ReservationEvent, string> =
         try

@@ -435,10 +435,10 @@
                             @foreach (var res in _contextBooks)
                             {
                                 var book = res.Book;
-                                <div class="card bg-surface border-0 rounded-xl p-3 shadow-xs transition-hover" id="book-card-@book.Id">
+                                <div class="card bg-surface border-0 rounded-xl p-3 shadow-xs transition-hover" id="book-card-@book.BookId.Value">
                                     <div class="d-flex gap-3">
                                         <!-- Thumbnail -->
-                                        <a href="/book-view/@book.Id" class="flex-shrink-0 text-decoration-none">
+                                        <a href="/book-view/@book.BookId.Value" class="flex-shrink-0 text-decoration-none">
                                             <div class="bg-surface-low rounded p-1 shadow-2xs d-flex align-items-center justify-content-center overflow-hidden" 
                                                  style="width: 52px; height: 74px;">
                                                 @if (book.ImageUrl != null && FSharpOption<Uri>.get_IsSome(book.ImageUrl))
@@ -454,7 +454,7 @@
 
                                         <!-- Book Info -->
                                         <div class="flex-grow-1 min-w-0">
-                                            <a href="/book-view/@book.Id" class="text-decoration-none text-reset">
+                                            <a href="/book-view/@book.BookId.Value" class="text-decoration-none text-reset">
                                                 <h6 class="serif fw-bold mb-1 text-truncate" title="@book.Title.Value">
                                                     @book.Title.Value
                                                 </h6>
@@ -502,7 +502,7 @@
                                                     }
                                                 </div>
 
-                                                <a href="/book-view/@book.Id" class="btn btn-sm btn-link p-0 text-primary text-decoration-none x-small fw-semibold">
+                                                <a href="/book-view/@book.BookId.Value" class="btn btn-sm btn-link p-0 text-primary text-decoration-none x-small fw-semibold">
                                                     @L["BookDetails"] <i class="bi bi-chevron-right"></i>
                                                 </a>
                                             </div>

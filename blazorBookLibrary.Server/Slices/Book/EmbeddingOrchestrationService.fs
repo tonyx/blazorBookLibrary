@@ -32,7 +32,7 @@ type EmbeddingOrchestrationService(
     bookService: IBookService,
     vectorDbService: IVectorDbService,
     userTenantResolverService: IUserTenantResolverService,
-    tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+    tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
     userViewerAsync: AggregateViewerAsync2<User>,
     [<Optional; DefaultParameterValue(null)>] ?notificationService: INotificationService
 ) =
@@ -40,7 +40,7 @@ type EmbeddingOrchestrationService(
     let checkIsGlobalAdminOrTenantManager (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
     [<ActivatorUtilitiesConstructor>]
@@ -53,7 +53,7 @@ type EmbeddingOrchestrationService(
         userTenantResolverService: IUserTenantResolverService,
         [<Optional; DefaultParameterValue(null)>] ?notificationService: INotificationService) =
             let eventStore = PgStorage.PgEventStore(secretsReader.GetBookLibraryConnectionString())
-            let tenantViewer = getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore
+            let tenantViewer = getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore
             let userViewer = getAggregateStorageFreshStateViewerAsync<User, UserEvent, string> eventStore
             EmbeddingOrchestrationService(textEmbeddingService, bookService, vectorDbService, userTenantResolverService, tenantViewer, userViewer, ?notificationService = notificationService)
 
@@ -79,7 +79,8 @@ type EmbeddingOrchestrationService(
             {
                 let ct = defaultArg ct CancellationToken.None
                 let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-                let! (_, tenant) = tenantViewerAsync (Some ct) tenantId.Value
+                let! (_, tenantAgg) = tenantViewerAsync (Some ct) tenantId.Value
+                let tenant = tenantAgg.Value
                 let! books = bookService.GetBooksAsync(context, bookIds, ct)
                 let booksToEmbed = 
                     books

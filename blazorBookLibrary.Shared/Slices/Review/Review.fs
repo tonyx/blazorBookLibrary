@@ -1,6 +1,5 @@
 
 namespace BookLibrary.Domain
-open System.Text.Json
 open BookLibrary.Shared.Commons
 open System
 
@@ -55,18 +54,4 @@ type Review =
 
         member this.Reject (dateTime: DateTime) = 
             { this with ApprovalStatus = ApprovalStatus.Rejected dateTime } |> Ok
-
-        member this.Id = this.ReviewId.Value
-        static member StorageName = "_Review"
-        static member Version = "_01"
-
-        member this.Serialize =
-            (this, jsonOptions) |> JsonSerializer.Serialize
-
-        static member Deserialize (data: string) = 
-            try
-                JsonSerializer.Deserialize<Review>(data, jsonOptions) |> Ok
-            with
-                ex -> 
-                    sprintf "Failed to deserialize review: %s" ex.Message |> Error
 

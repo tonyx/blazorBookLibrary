@@ -15,8 +15,9 @@ type ReviewEvent =
     | Approved of DateTime
     | Rejected of DateTime
 
-    interface Event<BookLibrary.Domain.Review> with
-        member this.Process (comment: BookLibrary.Domain.Review) = 
+    interface Event<ReviewAggregate> with
+        member this.Process (reviewAggregate: ReviewAggregate) = 
+            let comment = reviewAggregate.Value
             match this with
             | NoOp ->
                 Ok comment
@@ -30,6 +31,7 @@ type ReviewEvent =
                 comment.Approve dateTime
             | Rejected dateTime -> 
                 comment.Reject dateTime
+            |> Result.map ReviewAggregate
         
     member this.Serialize =
         JsonSerializer.Serialize (this, jsonOptions)

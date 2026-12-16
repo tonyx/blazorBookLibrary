@@ -86,7 +86,7 @@ module CleanUpServices =
 
             let upcaster (data: string) =
                 result {
-                    let! deserialized = Tenant.Deserialize data
+                    let! deserialized = TenantAggregate.Deserialize data
                     return (deserialized.Serialize)
                 }
 
@@ -94,7 +94,7 @@ module CleanUpServices =
                 use cts = new CancellationTokenSource(delay = TimeSpan.FromMinutes(10.0))
 
                 let! result =
-                    bookEventStore.BulkSnapshotsUpcast(Tenant.Version, Tenant.StorageName, upcaster, cts.Token)
+                    bookEventStore.BulkSnapshotsUpcast(TenantAggregate.Version, TenantAggregate.StorageName, upcaster, cts.Token)
 
                 logger.LogInformation("ResnapshotAllTenants result: {0}", result)
 
@@ -106,7 +106,7 @@ module CleanUpServices =
 
             let upcaster (data: string) =
                 result {
-                    let! deserialized = Book.Deserialize data
+                    let! deserialized = BookAggregate.Deserialize data
                     return (deserialized.Serialize)
                 }
 
@@ -114,7 +114,7 @@ module CleanUpServices =
                 use cts = new CancellationTokenSource(delay = TimeSpan.FromMinutes(10.0))
 
                 let result =
-                    bookEventStore.BulkSnapshotsUpcast(Book.Version, Book.StorageName, upcaster, cts.Token)
+                    bookEventStore.BulkSnapshotsUpcast(BookAggregate.Version, BookAggregate.StorageName, upcaster, cts.Token)
 
                 logger.LogInformation("ReSnapshotAllBooks result: {0}", result)
                 return ()
@@ -125,7 +125,7 @@ module CleanUpServices =
 
             let upcaster (data: string) =
                 result {
-                    let! deserialized = Author.Deserialize data
+                    let! deserialized = AuthorAggregate.Deserialize data
                     return (deserialized.Serialize)
                 }
 
@@ -133,7 +133,7 @@ module CleanUpServices =
                 use cts = new CancellationTokenSource(delay = TimeSpan.FromMinutes(10.0))
 
                 let result =
-                    bookEventStore.BulkSnapshotsUpcast(Author.Version, Author.StorageName, upcaster, cts.Token)
+                    bookEventStore.BulkSnapshotsUpcast(AuthorAggregate.Version, AuthorAggregate.StorageName, upcaster, cts.Token)
 
                 logger.LogInformation("ReSnapshotAllAuthors result: {0}", result)
 
@@ -145,7 +145,7 @@ module CleanUpServices =
 
             let upcaster (data: string) =
                 result {
-                    let! deserialized = Editor.Deserialize data
+                    let! deserialized = EditorAggregate.Deserialize data
                     return (deserialized.Serialize)
                 }
 
@@ -153,7 +153,7 @@ module CleanUpServices =
                 use cts = new CancellationTokenSource(delay = TimeSpan.FromMinutes(10.0))
 
                 let result =
-                    bookEventStore.BulkSnapshotsUpcast(Editor.Version, Editor.StorageName, upcaster, cts.Token)
+                    bookEventStore.BulkSnapshotsUpcast(EditorAggregate.Version, EditorAggregate.StorageName, upcaster, cts.Token)
 
                 logger.LogInformation("ReSnapshotAllEditors result: {0}", result)
 
@@ -165,7 +165,7 @@ module CleanUpServices =
 
             let upcaster (data: string) =
                 result {
-                    let! deserialized = Loan.Deserialize data
+                    let! deserialized = LoanAggregate.Deserialize data
                     return (deserialized.Serialize)
                 }
 
@@ -173,7 +173,7 @@ module CleanUpServices =
                 use cts = new CancellationTokenSource(delay = TimeSpan.FromMinutes(10.0))
 
                 let result =
-                    bookEventStore.BulkSnapshotsUpcast(Loan.Version, Loan.StorageName, upcaster, cts.Token)
+                    bookEventStore.BulkSnapshotsUpcast(LoanAggregate.Version, LoanAggregate.StorageName, upcaster, cts.Token)
 
                 logger.LogInformation("ReSnapshotAllLoans result: {0}", result)
 
@@ -185,7 +185,7 @@ module CleanUpServices =
 
             let upcaster (data: string) =
                 result {
-                    let! deserialized = Reservation.Deserialize data
+                    let! deserialized = ReservationAggregate.Deserialize data
                     return (deserialized.Serialize)
                 }
 
@@ -194,8 +194,8 @@ module CleanUpServices =
 
                 let result =
                     bookEventStore.BulkSnapshotsUpcast(
-                        Reservation.Version,
-                        Reservation.StorageName,
+                        ReservationAggregate.Version,
+                        ReservationAggregate.StorageName,
                         upcaster,
                         cts.Token
                     )
@@ -230,7 +230,7 @@ module CleanUpServices =
 
             let upcaster (data: string) =
                 result {
-                    let! deserialized = Review.Deserialize data
+                    let! deserialized = ReviewAggregate.Deserialize data
                     return (deserialized.Serialize)
                 }
 
@@ -238,7 +238,7 @@ module CleanUpServices =
                 use cts = new CancellationTokenSource(delay = TimeSpan.FromMinutes(10.0))
 
                 let result =
-                    bookEventStore.BulkSnapshotsUpcast(Review.Version, Review.StorageName, upcaster, cts.Token)
+                    bookEventStore.BulkSnapshotsUpcast(ReviewAggregate.Version, ReviewAggregate.StorageName, upcaster, cts.Token)
 
                 logger.LogInformation("ReSnapshotAllReviews result: {0}", result)
 
@@ -250,7 +250,7 @@ module CleanUpServices =
 
             let upcaster (data: string) =
                 result {
-                    let! deserialized = DistributionPoint.Deserialize data
+                    let! deserialized = DistributionPointAggregate.Deserialize data
                     return (deserialized.Serialize)
                 }
 
@@ -259,8 +259,8 @@ module CleanUpServices =
 
                 let result =
                     bookEventStore.BulkSnapshotsUpcast(
-                        DistributionPoint.Version,
-                        DistributionPoint.StorageName,
+                        DistributionPointAggregate.Version,
+                        DistributionPointAggregate.StorageName,
                         upcaster,
                         cts.Token
                     )

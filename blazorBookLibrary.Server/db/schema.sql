@@ -1,4 +1,4 @@
-\restrict MF6cj3pIMM26kdDWFA6Z0cD3metP1wfVGCftmDrs58NLI6Ag5PDEAi2F5vpCIJL
+\restrict 9gU7ytsq3YLTYbdd7BdqPspYCEEXbumwycuwKH0FBAmqeJ5P6DYNQTgGzostYdH
 
 -- Dumped from database version 17.9 (Homebrew)
 -- Dumped by pg_dump version 17.9 (Homebrew)
@@ -27,7 +27,7 @@ DECLARE
     query text;
     full_stream_name text;
 BEGIN
-    full_stream_name := stream_name;
+    full_stream_name := lower(stream_name);
     IF NOT full_stream_name LIKE 'events_%' THEN
         IF full_stream_name LIKE '_%' THEN
             full_stream_name := 'events' || full_stream_name;
@@ -62,303 +62,6 @@ BEGIN
     END IF;
 END;
 $_$;
-
-
---
--- Name: insert_01_author_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_author_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Author(event, aggregate_id, timestamp)
-VALUES(event_in::text, aggregate_id,  now()) RETURNING id INTO inserted_id;
-return inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_01_book_aggregate_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_book_aggregate_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_01_Book_event_and_return_id(event_in, aggregate_id);
-
-INSERT INTO aggregate_events_01_Book(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_01_book_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_book_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Book(event, aggregate_id, timestamp)
-VALUES(event_in::text, aggregate_id,  now()) RETURNING id INTO inserted_id;
-return inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_01_distributionpoint_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_distributionpoint_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_DistributionPoint(event, aggregate_id, timestamp)
-VALUES(event_in::text, aggregate_id,  now()) RETURNING id INTO inserted_id;
-return inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_01_editor_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_editor_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Editor(event, aggregate_id, timestamp)
-VALUES(event_in::text, aggregate_id,  now()) RETURNING id INTO inserted_id;
-return inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_01_isbnregistry_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_isbnregistry_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_IsbnRegistry(event, aggregate_id, timestamp)
-VALUES(event_in::text, aggregate_id,  now()) RETURNING id INTO inserted_id;
-return inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_01_loan_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_loan_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Loan(event, aggregate_id, timestamp)
-VALUES(event_in::text, aggregate_id,  now()) RETURNING id INTO inserted_id;
-return inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_01_mailqueue_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_mailqueue_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_MailQueue(event, aggregate_id, timestamp)
-VALUES(event_in::text, aggregate_id,  now()) RETURNING id INTO inserted_id;
-return inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_01_notification_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_notification_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Notification(event, aggregate_id, timestamp)
-VALUES(event_in::text, aggregate_id,  now()) RETURNING id INTO inserted_id;
-return inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_01_reservation_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_reservation_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Reservation(event, aggregate_id, timestamp)
-VALUES(event_in::text, aggregate_id,  now()) RETURNING id INTO inserted_id;
-return inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_01_review_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_review_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Review(event, aggregate_id, timestamp)
-VALUES(event_in::text, aggregate_id,  now()) RETURNING id INTO inserted_id;
-return inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_01_tags_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_tags_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Tags(event, aggregate_id, timestamp)
-VALUES(event_in::text, aggregate_id,  now()) RETURNING id INTO inserted_id;
-return inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_01_tenant_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_tenant_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Tenant(event, aggregate_id, timestamp)
-VALUES(event_in::text, aggregate_id,  now()) RETURNING id INTO inserted_id;
-return inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_01_user_event_and_return_id(text, uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_01_user_event_and_return_id(event_in text, aggregate_id uuid) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_User(event, aggregate_id, timestamp)
-VALUES(event_in::text, aggregate_id,  now()) RETURNING id INTO inserted_id;
-return inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_author_aggregate_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_author_aggregate_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_md_01_Author_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-INSERT INTO aggregate_events_01_Author(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_author_aggregate_event_and_return_id_opt_lock(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_author_aggregate_event_and_return_id_opt_lock(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_Author
-    WHERE events_01_Author.aggregate_id = insert_md_01_Author_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_Author_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Author(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
-END;
-$$;
 
 
 --
@@ -398,36 +101,6 @@ $$;
 
 
 --
--- Name: insert_md_01_author_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_author_aggregate_event_and_return_id_opt_lock2(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer, extra_stream_names text[], extra_event_ids integer[], extra_aggregate_ids uuid[]) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
-    PERFORM check_last_event_id_opt_lock('events_01_Author', aggregate_id, last_event_id);
-
-    -- Perform the checks for extra constraints
-    IF extra_stream_names IS NOT NULL THEN
-        FOR i IN 1..cardinality(extra_stream_names) LOOP
-            PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
-        END LOOP;
-    END IF;
-
-    event_id := insert_md_01_Author_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Author(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
-END;
-$$;
-
-
---
 -- Name: insert_md_01_author_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[], uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -438,10 +111,8 @@ DECLARE
     inserted_id integer;
     event_id integer;
 BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
-    PERFORM check_last_event_id_opt_lock('events_01_Author', aggregate_id, last_event_id);
+    PERFORM check_last_event_id_opt_lock('events_01_author', aggregate_id, last_event_id);
 
-    -- Perform the checks for extra constraints
     IF extra_stream_names IS NOT NULL THEN
         FOR i IN 1..cardinality(extra_stream_names) LOOP
             PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
@@ -453,23 +124,6 @@ BEGIN
     INSERT INTO aggregate_events_01_Author(aggregate_id, event_id)
     VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
     RETURN event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_author_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_author_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Author(event, aggregate_id, distance_from_latest_snapshot, timestamp, md)
-VALUES(event_in::text, aggregate_id, distance_from_latest_snapshot, now(), md) RETURNING id INTO inserted_id;
-return inserted_id;
 END;
 $$;
 
@@ -488,62 +142,6 @@ BEGIN
     VALUES(event_in, aggregate_id, distance_from_latest_snapshot, now(), md, correlation_id, causation_id)
     RETURNING id INTO inserted_id;
     RETURN inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_book_aggregate_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_book_aggregate_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_md_01_Book_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-INSERT INTO aggregate_events_01_Book(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_book_aggregate_event_and_return_id_opt_lock(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_book_aggregate_event_and_return_id_opt_lock(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_Book
-    WHERE events_01_Book.aggregate_id = insert_md_01_Book_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_Book_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Book(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -585,36 +183,6 @@ $$;
 
 
 --
--- Name: insert_md_01_book_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_book_aggregate_event_and_return_id_opt_lock2(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer, extra_stream_names text[], extra_event_ids integer[], extra_aggregate_ids uuid[]) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
-    PERFORM check_last_event_id_opt_lock('events_01_book', aggregate_id, last_event_id);
-
-    -- Perform the checks for extra constraints
-    IF extra_stream_names IS NOT NULL THEN
-        FOR i IN 1..cardinality(extra_stream_names) LOOP
-            PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
-        END LOOP;
-    END IF;
-
-    event_id := insert_md_01_Book_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Book(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
-END;
-$$;
-
-
---
 -- Name: insert_md_01_book_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[], uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -625,10 +193,8 @@ DECLARE
     inserted_id integer;
     event_id integer;
 BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
     PERFORM check_last_event_id_opt_lock('events_01_book', aggregate_id, last_event_id);
 
-    -- Perform the checks for extra constraints
     IF extra_stream_names IS NOT NULL THEN
         FOR i IN 1..cardinality(extra_stream_names) LOOP
             PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
@@ -640,23 +206,6 @@ BEGIN
     INSERT INTO aggregate_events_01_Book(aggregate_id, event_id)
     VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
     RETURN event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_book_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_book_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Book(event, aggregate_id, distance_from_latest_snapshot, timestamp, md)
-VALUES(event_in::text, aggregate_id, distance_from_latest_snapshot, now(), md) RETURNING id INTO inserted_id;
-return inserted_id;
 END;
 $$;
 
@@ -675,62 +224,6 @@ BEGIN
     VALUES(event_in, aggregate_id, distance_from_latest_snapshot, now(), md, correlation_id, causation_id)
     RETURNING id INTO inserted_id;
     RETURN inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_distributionpoint_aggregate_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_distributionpoint_aggregate_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_md_01_DistributionPoint_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-INSERT INTO aggregate_events_01_DistributionPoint(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_distributionpoint_aggregate_event_and_return_id_op(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_distributionpoint_aggregate_event_and_return_id_op(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_DistributionPoint
-    WHERE events_01_DistributionPoint.aggregate_id = insert_md_01_DistributionPoint_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_DistributionPoint_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_DistributionPoint(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -772,36 +265,6 @@ $$;
 
 
 --
--- Name: insert_md_01_distributionpoint_aggregate_event_and_return_id_op(text, uuid, integer, text, integer, text[], integer[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_distributionpoint_aggregate_event_and_return_id_op(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer, extra_stream_names text[], extra_event_ids integer[], extra_aggregate_ids uuid[]) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
-    PERFORM check_last_event_id_opt_lock('events_01_distributionpoint', aggregate_id, last_event_id);
-
-    -- Perform the checks for extra constraints
-    IF extra_stream_names IS NOT NULL THEN
-        FOR i IN 1..cardinality(extra_stream_names) LOOP
-            PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
-        END LOOP;
-    END IF;
-
-    event_id := insert_md_01_DistributionPoint_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_DistributionPoint(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
-END;
-$$;
-
-
---
 -- Name: insert_md_01_distributionpoint_aggregate_event_and_return_id_op(text, uuid, integer, text, integer, text[], integer[], uuid[], uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -812,10 +275,8 @@ DECLARE
     inserted_id integer;
     event_id integer;
 BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
     PERFORM check_last_event_id_opt_lock('events_01_distributionpoint', aggregate_id, last_event_id);
 
-    -- Perform the checks for extra constraints
     IF extra_stream_names IS NOT NULL THEN
         FOR i IN 1..cardinality(extra_stream_names) LOOP
             PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
@@ -827,23 +288,6 @@ BEGIN
     INSERT INTO aggregate_events_01_DistributionPoint(aggregate_id, event_id)
     VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
     RETURN event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_distributionpoint_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_distributionpoint_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_DistributionPoint(event, aggregate_id, distance_from_latest_snapshot, timestamp, md)
-VALUES(event_in::text, aggregate_id, distance_from_latest_snapshot, now(), md) RETURNING id INTO inserted_id;
-return inserted_id;
 END;
 $$;
 
@@ -862,62 +306,6 @@ BEGIN
     VALUES(event_in, aggregate_id, distance_from_latest_snapshot, now(), md, correlation_id, causation_id)
     RETURNING id INTO inserted_id;
     RETURN inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_editor_aggregate_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_editor_aggregate_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_md_01_Editor_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-INSERT INTO aggregate_events_01_Editor(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_editor_aggregate_event_and_return_id_opt_lock(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_editor_aggregate_event_and_return_id_opt_lock(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_Editor
-    WHERE events_01_Editor.aggregate_id = insert_md_01_Editor_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_Editor_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Editor(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -959,36 +347,6 @@ $$;
 
 
 --
--- Name: insert_md_01_editor_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_editor_aggregate_event_and_return_id_opt_lock2(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer, extra_stream_names text[], extra_event_ids integer[], extra_aggregate_ids uuid[]) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
-    PERFORM check_last_event_id_opt_lock('events_01_editor', aggregate_id, last_event_id);
-
-    -- Perform the checks for extra constraints
-    IF extra_stream_names IS NOT NULL THEN
-        FOR i IN 1..cardinality(extra_stream_names) LOOP
-            PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
-        END LOOP;
-    END IF;
-
-    event_id := insert_md_01_Editor_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Editor(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
-END;
-$$;
-
-
---
 -- Name: insert_md_01_editor_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[], uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -999,10 +357,8 @@ DECLARE
     inserted_id integer;
     event_id integer;
 BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
     PERFORM check_last_event_id_opt_lock('events_01_editor', aggregate_id, last_event_id);
 
-    -- Perform the checks for extra constraints
     IF extra_stream_names IS NOT NULL THEN
         FOR i IN 1..cardinality(extra_stream_names) LOOP
             PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
@@ -1014,23 +370,6 @@ BEGIN
     INSERT INTO aggregate_events_01_Editor(aggregate_id, event_id)
     VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
     RETURN event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_editor_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_editor_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Editor(event, aggregate_id, distance_from_latest_snapshot, timestamp, md)
-VALUES(event_in::text, aggregate_id, distance_from_latest_snapshot, now(), md) RETURNING id INTO inserted_id;
-return inserted_id;
 END;
 $$;
 
@@ -1049,62 +388,6 @@ BEGIN
     VALUES(event_in, aggregate_id, distance_from_latest_snapshot, now(), md, correlation_id, causation_id)
     RETURNING id INTO inserted_id;
     RETURN inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_isbnregistry_aggregate_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_isbnregistry_aggregate_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_md_01_IsbnRegistry_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-INSERT INTO aggregate_events_01_IsbnRegistry(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_isbnregistry_aggregate_event_and_return_id_opt_loc(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_isbnregistry_aggregate_event_and_return_id_opt_loc(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_IsbnRegistry
-    WHERE events_01_IsbnRegistry.aggregate_id = insert_md_01_IsbnRegistry_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_IsbnRegistry_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_IsbnRegistry(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -1156,10 +439,8 @@ DECLARE
     inserted_id integer;
     event_id integer;
 BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
     PERFORM check_last_event_id_opt_lock('events_01_isbnregistry', aggregate_id, last_event_id);
 
-    -- Perform the checks for extra constraints
     IF extra_stream_names IS NOT NULL THEN
         FOR i IN 1..cardinality(extra_stream_names) LOOP
             PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
@@ -1171,23 +452,6 @@ BEGIN
     INSERT INTO aggregate_events_01_IsbnRegistry(aggregate_id, event_id)
     VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
     RETURN event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_isbnregistry_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_isbnregistry_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_IsbnRegistry(event, aggregate_id, distance_from_latest_snapshot, timestamp, md)
-VALUES(event_in::text, aggregate_id, distance_from_latest_snapshot, now(), md) RETURNING id INTO inserted_id;
-return inserted_id;
 END;
 $$;
 
@@ -1206,62 +470,6 @@ BEGIN
     VALUES(event_in, aggregate_id, distance_from_latest_snapshot, now(), md, correlation_id, causation_id)
     RETURNING id INTO inserted_id;
     RETURN inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_loan_aggregate_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_loan_aggregate_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_md_01_Loan_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-INSERT INTO aggregate_events_01_Loan(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_loan_aggregate_event_and_return_id_opt_lock(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_loan_aggregate_event_and_return_id_opt_lock(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_Loan
-    WHERE events_01_Loan.aggregate_id = insert_md_01_Loan_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_Loan_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Loan(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -1303,36 +511,6 @@ $$;
 
 
 --
--- Name: insert_md_01_loan_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_loan_aggregate_event_and_return_id_opt_lock2(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer, extra_stream_names text[], extra_event_ids integer[], extra_aggregate_ids uuid[]) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
-    PERFORM check_last_event_id_opt_lock('events_01_loan', aggregate_id, last_event_id);
-
-    -- Perform the checks for extra constraints
-    IF extra_stream_names IS NOT NULL THEN
-        FOR i IN 1..cardinality(extra_stream_names) LOOP
-            PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
-        END LOOP;
-    END IF;
-
-    event_id := insert_md_01_Loan_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Loan(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
-END;
-$$;
-
-
---
 -- Name: insert_md_01_loan_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[], uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1343,10 +521,8 @@ DECLARE
     inserted_id integer;
     event_id integer;
 BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
     PERFORM check_last_event_id_opt_lock('events_01_loan', aggregate_id, last_event_id);
 
-    -- Perform the checks for extra constraints
     IF extra_stream_names IS NOT NULL THEN
         FOR i IN 1..cardinality(extra_stream_names) LOOP
             PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
@@ -1358,23 +534,6 @@ BEGIN
     INSERT INTO aggregate_events_01_Loan(aggregate_id, event_id)
     VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
     RETURN event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_loan_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_loan_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Loan(event, aggregate_id, distance_from_latest_snapshot, timestamp, md)
-VALUES(event_in::text, aggregate_id, distance_from_latest_snapshot, now(), md) RETURNING id INTO inserted_id;
-return inserted_id;
 END;
 $$;
 
@@ -1393,62 +552,6 @@ BEGIN
     VALUES(event_in, aggregate_id, distance_from_latest_snapshot, now(), md, correlation_id, causation_id)
     RETURNING id INTO inserted_id;
     RETURN inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_mailqueue_aggregate_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_mailqueue_aggregate_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_md_01_MailQueue_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-INSERT INTO aggregate_events_01_MailQueue(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_mailqueue_aggregate_event_and_return_id_opt_lock(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_mailqueue_aggregate_event_and_return_id_opt_lock(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_MailQueue
-    WHERE events_01_MailQueue.aggregate_id = insert_md_01_MailQueue_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_MailQueue_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_MailQueue(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -1490,36 +593,6 @@ $$;
 
 
 --
--- Name: insert_md_01_mailqueue_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_mailqueue_aggregate_event_and_return_id_opt_lock2(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer, extra_stream_names text[], extra_event_ids integer[], extra_aggregate_ids uuid[]) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
-    PERFORM check_last_event_id_opt_lock('events_01_mailqueue', aggregate_id, last_event_id);
-
-    -- Perform the checks for extra constraints
-    IF extra_stream_names IS NOT NULL THEN
-        FOR i IN 1..cardinality(extra_stream_names) LOOP
-            PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
-        END LOOP;
-    END IF;
-
-    event_id := insert_md_01_MailQueue_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_MailQueue(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
-END;
-$$;
-
-
---
 -- Name: insert_md_01_mailqueue_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[], uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1530,10 +603,8 @@ DECLARE
     inserted_id integer;
     event_id integer;
 BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
     PERFORM check_last_event_id_opt_lock('events_01_mailqueue', aggregate_id, last_event_id);
 
-    -- Perform the checks for extra constraints
     IF extra_stream_names IS NOT NULL THEN
         FOR i IN 1..cardinality(extra_stream_names) LOOP
             PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
@@ -1545,23 +616,6 @@ BEGIN
     INSERT INTO aggregate_events_01_MailQueue(aggregate_id, event_id)
     VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
     RETURN event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_mailqueue_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_mailqueue_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_MailQueue(event, aggregate_id, distance_from_latest_snapshot, timestamp, md)
-VALUES(event_in::text, aggregate_id, distance_from_latest_snapshot, now(), md) RETURNING id INTO inserted_id;
-return inserted_id;
 END;
 $$;
 
@@ -1580,62 +634,6 @@ BEGIN
     VALUES(event_in, aggregate_id, distance_from_latest_snapshot, now(), md, correlation_id, causation_id)
     RETURNING id INTO inserted_id;
     RETURN inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_notification_aggregate_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_notification_aggregate_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_md_01_Notification_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-INSERT INTO aggregate_events_01_Notification(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_notification_aggregate_event_and_return_id_opt_loc(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_notification_aggregate_event_and_return_id_opt_loc(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_Notification
-    WHERE events_01_Notification.aggregate_id = insert_md_01_Notification_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_Notification_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Notification(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -1677,36 +675,6 @@ $$;
 
 
 --
--- Name: insert_md_01_notification_aggregate_event_and_return_id_opt_loc(text, uuid, integer, text, integer, text[], integer[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_notification_aggregate_event_and_return_id_opt_loc(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer, extra_stream_names text[], extra_event_ids integer[], extra_aggregate_ids uuid[]) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
-    PERFORM check_last_event_id_opt_lock('events_01_notification', aggregate_id, last_event_id);
-
-    -- Perform the checks for extra constraints
-    IF extra_stream_names IS NOT NULL THEN
-        FOR i IN 1..cardinality(extra_stream_names) LOOP
-            PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
-        END LOOP;
-    END IF;
-
-    event_id := insert_md_01_Notification_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Notification(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
-END;
-$$;
-
-
---
 -- Name: insert_md_01_notification_aggregate_event_and_return_id_opt_loc(text, uuid, integer, text, integer, text[], integer[], uuid[], uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1717,10 +685,8 @@ DECLARE
     inserted_id integer;
     event_id integer;
 BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
     PERFORM check_last_event_id_opt_lock('events_01_notification', aggregate_id, last_event_id);
 
-    -- Perform the checks for extra constraints
     IF extra_stream_names IS NOT NULL THEN
         FOR i IN 1..cardinality(extra_stream_names) LOOP
             PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
@@ -1732,23 +698,6 @@ BEGIN
     INSERT INTO aggregate_events_01_Notification(aggregate_id, event_id)
     VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
     RETURN event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_notification_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_notification_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Notification(event, aggregate_id, distance_from_latest_snapshot, timestamp, md)
-VALUES(event_in::text, aggregate_id, distance_from_latest_snapshot, now(), md) RETURNING id INTO inserted_id;
-return inserted_id;
 END;
 $$;
 
@@ -1767,62 +716,6 @@ BEGIN
     VALUES(event_in, aggregate_id, distance_from_latest_snapshot, now(), md, correlation_id, causation_id)
     RETURNING id INTO inserted_id;
     RETURN inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_reservation_aggregate_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_reservation_aggregate_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_md_01_Reservation_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-INSERT INTO aggregate_events_01_Reservation(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_reservation_aggregate_event_and_return_id_opt_lock(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_reservation_aggregate_event_and_return_id_opt_lock(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_Reservation
-    WHERE events_01_Reservation.aggregate_id = insert_md_01_Reservation_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_Reservation_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Reservation(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -1864,36 +757,6 @@ $$;
 
 
 --
--- Name: insert_md_01_reservation_aggregate_event_and_return_id_opt_lock(text, uuid, integer, text, integer, text[], integer[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_reservation_aggregate_event_and_return_id_opt_lock(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer, extra_stream_names text[], extra_event_ids integer[], extra_aggregate_ids uuid[]) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
-    PERFORM check_last_event_id_opt_lock('events_01_reservation', aggregate_id, last_event_id);
-
-    -- Perform the checks for extra constraints
-    IF extra_stream_names IS NOT NULL THEN
-        FOR i IN 1..cardinality(extra_stream_names) LOOP
-            PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
-        END LOOP;
-    END IF;
-
-    event_id := insert_md_01_Reservation_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Reservation(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
-END;
-$$;
-
-
---
 -- Name: insert_md_01_reservation_aggregate_event_and_return_id_opt_lock(text, uuid, integer, text, integer, text[], integer[], uuid[], uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1904,10 +767,8 @@ DECLARE
     inserted_id integer;
     event_id integer;
 BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
     PERFORM check_last_event_id_opt_lock('events_01_reservation', aggregate_id, last_event_id);
 
-    -- Perform the checks for extra constraints
     IF extra_stream_names IS NOT NULL THEN
         FOR i IN 1..cardinality(extra_stream_names) LOOP
             PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
@@ -1919,23 +780,6 @@ BEGIN
     INSERT INTO aggregate_events_01_Reservation(aggregate_id, event_id)
     VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
     RETURN event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_reservation_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_reservation_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Reservation(event, aggregate_id, distance_from_latest_snapshot, timestamp, md)
-VALUES(event_in::text, aggregate_id, distance_from_latest_snapshot, now(), md) RETURNING id INTO inserted_id;
-return inserted_id;
 END;
 $$;
 
@@ -1954,62 +798,6 @@ BEGIN
     VALUES(event_in, aggregate_id, distance_from_latest_snapshot, now(), md, correlation_id, causation_id)
     RETURNING id INTO inserted_id;
     RETURN inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_review_aggregate_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_review_aggregate_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_md_01_Review_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-INSERT INTO aggregate_events_01_Review(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_review_aggregate_event_and_return_id_opt_lock(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_review_aggregate_event_and_return_id_opt_lock(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_Review
-    WHERE events_01_Review.aggregate_id = insert_md_01_Review_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_Review_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Review(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -2051,36 +839,6 @@ $$;
 
 
 --
--- Name: insert_md_01_review_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_review_aggregate_event_and_return_id_opt_lock2(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer, extra_stream_names text[], extra_event_ids integer[], extra_aggregate_ids uuid[]) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
-    PERFORM check_last_event_id_opt_lock('events_01_review', aggregate_id, last_event_id);
-
-    -- Perform the checks for extra constraints
-    IF extra_stream_names IS NOT NULL THEN
-        FOR i IN 1..cardinality(extra_stream_names) LOOP
-            PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
-        END LOOP;
-    END IF;
-
-    event_id := insert_md_01_Review_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Review(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
-END;
-$$;
-
-
---
 -- Name: insert_md_01_review_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[], uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2091,10 +849,8 @@ DECLARE
     inserted_id integer;
     event_id integer;
 BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
     PERFORM check_last_event_id_opt_lock('events_01_review', aggregate_id, last_event_id);
 
-    -- Perform the checks for extra constraints
     IF extra_stream_names IS NOT NULL THEN
         FOR i IN 1..cardinality(extra_stream_names) LOOP
             PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
@@ -2106,23 +862,6 @@ BEGIN
     INSERT INTO aggregate_events_01_Review(aggregate_id, event_id)
     VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
     RETURN event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_review_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_review_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Review(event, aggregate_id, distance_from_latest_snapshot, timestamp, md)
-VALUES(event_in::text, aggregate_id, distance_from_latest_snapshot, now(), md) RETURNING id INTO inserted_id;
-return inserted_id;
 END;
 $$;
 
@@ -2141,62 +880,6 @@ BEGIN
     VALUES(event_in, aggregate_id, distance_from_latest_snapshot, now(), md, correlation_id, causation_id)
     RETURNING id INTO inserted_id;
     RETURN inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_tags_aggregate_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_tags_aggregate_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_md_01_Tags_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-INSERT INTO aggregate_events_01_Tags(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_tags_aggregate_event_and_return_id_opt_lock(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_tags_aggregate_event_and_return_id_opt_lock(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_Tags
-    WHERE events_01_Tags.aggregate_id = insert_md_01_Tags_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_Tags_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Tags(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -2248,10 +931,8 @@ DECLARE
     inserted_id integer;
     event_id integer;
 BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
     PERFORM check_last_event_id_opt_lock('events_01_tags', aggregate_id, last_event_id);
 
-    -- Perform the checks for extra constraints
     IF extra_stream_names IS NOT NULL THEN
         FOR i IN 1..cardinality(extra_stream_names) LOOP
             PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
@@ -2263,23 +944,6 @@ BEGIN
     INSERT INTO aggregate_events_01_Tags(aggregate_id, event_id)
     VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
     RETURN event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_tags_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_tags_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Tags(event, aggregate_id, distance_from_latest_snapshot, timestamp, md)
-VALUES(event_in::text, aggregate_id, distance_from_latest_snapshot, now(), md) RETURNING id INTO inserted_id;
-return inserted_id;
 END;
 $$;
 
@@ -2298,62 +962,6 @@ BEGIN
     VALUES(event_in, aggregate_id, distance_from_latest_snapshot, now(), md, correlation_id, causation_id)
     RETURNING id INTO inserted_id;
     RETURN inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_tenant_aggregate_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_tenant_aggregate_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_md_01_Tenant_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-INSERT INTO aggregate_events_01_Tenant(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_tenant_aggregate_event_and_return_id_opt_lock(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_tenant_aggregate_event_and_return_id_opt_lock(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_Tenant
-    WHERE events_01_Tenant.aggregate_id = insert_md_01_Tenant_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_Tenant_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Tenant(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -2395,36 +1003,6 @@ $$;
 
 
 --
--- Name: insert_md_01_tenant_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_tenant_aggregate_event_and_return_id_opt_lock2(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer, extra_stream_names text[], extra_event_ids integer[], extra_aggregate_ids uuid[]) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
-    PERFORM check_last_event_id_opt_lock('events_01_tenant', aggregate_id, last_event_id);
-
-    -- Perform the checks for extra constraints
-    IF extra_stream_names IS NOT NULL THEN
-        FOR i IN 1..cardinality(extra_stream_names) LOOP
-            PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
-        END LOOP;
-    END IF;
-
-    event_id := insert_md_01_Tenant_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_Tenant(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
-END;
-$$;
-
-
---
 -- Name: insert_md_01_tenant_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[], uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2435,10 +1013,8 @@ DECLARE
     inserted_id integer;
     event_id integer;
 BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
     PERFORM check_last_event_id_opt_lock('events_01_tenant', aggregate_id, last_event_id);
 
-    -- Perform the checks for extra constraints
     IF extra_stream_names IS NOT NULL THEN
         FOR i IN 1..cardinality(extra_stream_names) LOOP
             PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
@@ -2450,23 +1026,6 @@ BEGIN
     INSERT INTO aggregate_events_01_Tenant(aggregate_id, event_id)
     VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
     RETURN event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_tenant_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_tenant_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_Tenant(event, aggregate_id, distance_from_latest_snapshot, timestamp, md)
-VALUES(event_in::text, aggregate_id, distance_from_latest_snapshot, now(), md) RETURNING id INTO inserted_id;
-return inserted_id;
 END;
 $$;
 
@@ -2485,62 +1044,6 @@ BEGIN
     VALUES(event_in, aggregate_id, distance_from_latest_snapshot, now(), md, correlation_id, causation_id)
     RETURNING id INTO inserted_id;
     RETURN inserted_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_user_aggregate_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_user_aggregate_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-    event_id integer;
-BEGIN
-    event_id := insert_md_01_User_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-INSERT INTO aggregate_events_01_User(aggregate_id, event_id)
-VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-return event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_user_aggregate_event_and_return_id_opt_lock(text, uuid, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_user_aggregate_event_and_return_id_opt_lock(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-    found_last_event_id integer;
-BEGIN
-    SELECT id INTO found_last_event_id
-    FROM events_01_User
-    WHERE events_01_User.aggregate_id = insert_md_01_User_aggregate_event_and_return_id_opt_lock.aggregate_id
-    ORDER BY id DESC LIMIT 1;
-
-    IF last_event_id = 0 THEN
-        IF found_last_event_id IS NOT NULL THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected no previous events, but found event %', found_last_event_id;
-        END IF;
-    ELSIF last_event_id > 0 THEN
-        IF found_last_event_id IS NULL OR found_last_event_id <> last_event_id THEN
-            RAISE EXCEPTION 'Optimistic locking check failed: expected last event id %, but found %', last_event_id, found_last_event_id;
-        END IF;
-    END IF;
-
-    event_id := insert_md_01_User_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_User(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
 END;
 $$;
 
@@ -2582,36 +1085,6 @@ $$;
 
 
 --
--- Name: insert_md_01_user_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_user_aggregate_event_and_return_id_opt_lock2(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text, last_event_id integer, extra_stream_names text[], extra_event_ids integer[], extra_aggregate_ids uuid[]) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    inserted_id integer;
-    event_id integer;
-BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
-    PERFORM check_last_event_id_opt_lock('events_01_user', aggregate_id, last_event_id);
-
-    -- Perform the checks for extra constraints
-    IF extra_stream_names IS NOT NULL THEN
-        FOR i IN 1..cardinality(extra_stream_names) LOOP
-            PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
-        END LOOP;
-    END IF;
-
-    event_id := insert_md_01_User_event_and_return_id(event_in, aggregate_id, distance_from_latest_snapshot, md);
-
-    INSERT INTO aggregate_events_01_User(aggregate_id, event_id)
-    VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
-    return event_id;
-END;
-$$;
-
-
---
 -- Name: insert_md_01_user_aggregate_event_and_return_id_opt_lock2(text, uuid, integer, text, integer, text[], integer[], uuid[], uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2622,10 +1095,8 @@ DECLARE
     inserted_id integer;
     event_id integer;
 BEGIN
-    -- Perform the main optimistic locking check for the aggregate itself
     PERFORM check_last_event_id_opt_lock('events_01_user', aggregate_id, last_event_id);
 
-    -- Perform the checks for extra constraints
     IF extra_stream_names IS NOT NULL THEN
         FOR i IN 1..cardinality(extra_stream_names) LOOP
             PERFORM check_last_event_id_opt_lock(extra_stream_names[i], extra_aggregate_ids[i], extra_event_ids[i]);
@@ -2637,23 +1108,6 @@ BEGIN
     INSERT INTO aggregate_events_01_User(aggregate_id, event_id)
     VALUES(aggregate_id, event_id) RETURNING id INTO inserted_id;
     RETURN event_id;
-END;
-$$;
-
-
---
--- Name: insert_md_01_user_event_and_return_id(text, uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.insert_md_01_user_event_and_return_id(event_in text, aggregate_id uuid, distance_from_latest_snapshot integer, md text) RETURNS integer
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-inserted_id integer;
-BEGIN
-INSERT INTO events_01_User(event, aggregate_id, distance_from_latest_snapshot, timestamp, md)
-VALUES(event_in::text, aggregate_id, distance_from_latest_snapshot, now(), md) RETURNING id INTO inserted_id;
-return inserted_id;
 END;
 $$;
 
@@ -5207,6 +3661,22 @@ CREATE INDEX ix_01_snapshots_user_timestamp ON public.snapshots_01_user USING bt
 
 
 --
+-- Name: aggregate_events_01_author aggregate_events_01_author_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aggregate_events_01_author
+    ADD CONSTRAINT aggregate_events_01_author_fk FOREIGN KEY (event_id) REFERENCES public.events_01_author(id) MATCH FULL ON DELETE CASCADE;
+
+
+--
+-- Name: aggregate_events_01_book aggregate_events_01_book_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aggregate_events_01_book
+    ADD CONSTRAINT aggregate_events_01_book_fk FOREIGN KEY (event_id) REFERENCES public.events_01_book(id) MATCH FULL ON DELETE CASCADE;
+
+
+--
 -- Name: aggregate_events_01_distributionpoint aggregate_events_01_distributionpoint_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5215,75 +3685,35 @@ ALTER TABLE ONLY public.aggregate_events_01_distributionpoint
 
 
 --
--- Name: aggregate_events_01_author aggregate_events_01_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.aggregate_events_01_author
-    ADD CONSTRAINT aggregate_events_01_fk FOREIGN KEY (event_id) REFERENCES public.events_01_author(id) MATCH FULL ON DELETE CASCADE;
-
-
---
--- Name: aggregate_events_01_book aggregate_events_01_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.aggregate_events_01_book
-    ADD CONSTRAINT aggregate_events_01_fk FOREIGN KEY (event_id) REFERENCES public.events_01_book(id) MATCH FULL ON DELETE CASCADE;
-
-
---
--- Name: aggregate_events_01_editor aggregate_events_01_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: aggregate_events_01_editor aggregate_events_01_editor_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.aggregate_events_01_editor
-    ADD CONSTRAINT aggregate_events_01_fk FOREIGN KEY (event_id) REFERENCES public.events_01_editor(id) MATCH FULL ON DELETE CASCADE;
+    ADD CONSTRAINT aggregate_events_01_editor_fk FOREIGN KEY (event_id) REFERENCES public.events_01_editor(id) MATCH FULL ON DELETE CASCADE;
 
 
 --
--- Name: aggregate_events_01_isbnregistry aggregate_events_01_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: aggregate_events_01_isbnregistry aggregate_events_01_isbnregistry_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.aggregate_events_01_isbnregistry
-    ADD CONSTRAINT aggregate_events_01_fk FOREIGN KEY (event_id) REFERENCES public.events_01_isbnregistry(id) MATCH FULL ON DELETE CASCADE;
+    ADD CONSTRAINT aggregate_events_01_isbnregistry_fk FOREIGN KEY (event_id) REFERENCES public.events_01_isbnregistry(id) MATCH FULL ON DELETE CASCADE;
 
 
 --
--- Name: aggregate_events_01_loan aggregate_events_01_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: aggregate_events_01_loan aggregate_events_01_loan_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.aggregate_events_01_loan
-    ADD CONSTRAINT aggregate_events_01_fk FOREIGN KEY (event_id) REFERENCES public.events_01_loan(id) MATCH FULL ON DELETE CASCADE;
+    ADD CONSTRAINT aggregate_events_01_loan_fk FOREIGN KEY (event_id) REFERENCES public.events_01_loan(id) MATCH FULL ON DELETE CASCADE;
 
 
 --
--- Name: aggregate_events_01_mailqueue aggregate_events_01_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: aggregate_events_01_mailqueue aggregate_events_01_mailqueue_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.aggregate_events_01_mailqueue
-    ADD CONSTRAINT aggregate_events_01_fk FOREIGN KEY (event_id) REFERENCES public.events_01_mailqueue(id) MATCH FULL ON DELETE CASCADE;
-
-
---
--- Name: aggregate_events_01_reservation aggregate_events_01_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.aggregate_events_01_reservation
-    ADD CONSTRAINT aggregate_events_01_fk FOREIGN KEY (event_id) REFERENCES public.events_01_reservation(id) MATCH FULL ON DELETE CASCADE;
-
-
---
--- Name: aggregate_events_01_review aggregate_events_01_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.aggregate_events_01_review
-    ADD CONSTRAINT aggregate_events_01_fk FOREIGN KEY (event_id) REFERENCES public.events_01_review(id) MATCH FULL ON DELETE CASCADE;
-
-
---
--- Name: aggregate_events_01_user aggregate_events_01_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.aggregate_events_01_user
-    ADD CONSTRAINT aggregate_events_01_fk FOREIGN KEY (event_id) REFERENCES public.events_01_user(id) MATCH FULL ON DELETE CASCADE;
+    ADD CONSTRAINT aggregate_events_01_mailqueue_fk FOREIGN KEY (event_id) REFERENCES public.events_01_mailqueue(id) MATCH FULL ON DELETE CASCADE;
 
 
 --
@@ -5292,6 +3722,22 @@ ALTER TABLE ONLY public.aggregate_events_01_user
 
 ALTER TABLE ONLY public.aggregate_events_01_notification
     ADD CONSTRAINT aggregate_events_01_notification_fk FOREIGN KEY (event_id) REFERENCES public.events_01_notification(id) MATCH FULL ON DELETE CASCADE;
+
+
+--
+-- Name: aggregate_events_01_reservation aggregate_events_01_reservation_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aggregate_events_01_reservation
+    ADD CONSTRAINT aggregate_events_01_reservation_fk FOREIGN KEY (event_id) REFERENCES public.events_01_reservation(id) MATCH FULL ON DELETE CASCADE;
+
+
+--
+-- Name: aggregate_events_01_review aggregate_events_01_review_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aggregate_events_01_review
+    ADD CONSTRAINT aggregate_events_01_review_fk FOREIGN KEY (event_id) REFERENCES public.events_01_review(id) MATCH FULL ON DELETE CASCADE;
 
 
 --
@@ -5308,6 +3754,14 @@ ALTER TABLE ONLY public.aggregate_events_01_tags
 
 ALTER TABLE ONLY public.aggregate_events_01_tenant
     ADD CONSTRAINT aggregate_events_01_tenant_fk FOREIGN KEY (event_id) REFERENCES public.events_01_tenant(id) MATCH FULL ON DELETE CASCADE;
+
+
+--
+-- Name: aggregate_events_01_user aggregate_events_01_user_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.aggregate_events_01_user
+    ADD CONSTRAINT aggregate_events_01_user_fk FOREIGN KEY (event_id) REFERENCES public.events_01_user(id) MATCH FULL ON DELETE CASCADE;
 
 
 --
@@ -5418,7 +3872,7 @@ ALTER TABLE ONLY public.snapshots_01_user
 -- PostgreSQL database dump complete
 --
 
-\unrestrict MF6cj3pIMM26kdDWFA6Z0cD3metP1wfVGCftmDrs58NLI6Ag5PDEAi2F5vpCIJL
+\unrestrict 9gU7ytsq3YLTYbdd7BdqPspYCEEXbumwycuwKH0FBAmqeJ5P6DYNQTgGzostYdH
 
 
 --
@@ -5426,6 +3880,7 @@ ALTER TABLE ONLY public.snapshots_01_user
 --
 
 INSERT INTO public.schema_migrations (version) VALUES
+    ('20260315160000'),
     ('20260315160716'),
     ('20260315160726'),
     ('20260315160730'),
@@ -5435,35 +3890,7 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20260405081914'),
     ('20260408164638'),
     ('20260416091649'),
-    ('20260435161918'),
     ('20260503132502'),
     ('20260504122758'),
     ('20260511063931'),
-    ('20260524063120'),
-    ('20260529123436'),
-    ('20260529123446'),
-    ('20260529123452'),
-    ('20260529123459'),
-    ('20260529123508'),
-    ('20260529123523'),
-    ('20260529123601'),
-    ('20260529123610'),
-    ('20260529123630'),
-    ('20260529123922'),
-    ('20260529124028'),
-    ('20260529124244'),
-    ('20260531083047'),
-    ('20260605065622'),
-    ('20260703104700'),
-    ('20260703105129'),
-    ('20260703105302'),
-    ('20260703105523'),
-    ('20260703105645'),
-    ('20260703105856'),
-    ('20260703110312'),
-    ('20260703110415'),
-    ('20260703110803'),
-    ('20260703111108'),
-    ('20260703111560'),
-    ('20260703111600'),
-    ('20261108191000');
+    ('20260524063120');

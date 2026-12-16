@@ -1,7 +1,6 @@
 namespace BookLibrary.Domain
 
 open System
-open System.Text.Json
 open BookLibrary.Shared.Commons
 
 type NotificationId =
@@ -32,16 +31,3 @@ type Notification =
 
         member this.MarkAsRead () =
             { this with IsRead = true } |> Ok
-
-        member this.Id = this.NotificationId.Value
-        static member StorageName = "_Notification"
-        static member Version = "_01"
-        member this.Serialize =
-            (this, jsonOptions) |> JsonSerializer.Serialize
-
-        static member Deserialize (data: string) =
-            try
-                JsonSerializer.Deserialize<Notification>(data, jsonOptions) |> Ok
-            with
-                ex ->
-                    sprintf "Failed to deserialize notification: %s" ex.Message |> Error

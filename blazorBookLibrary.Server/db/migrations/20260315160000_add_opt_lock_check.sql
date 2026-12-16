@@ -12,7 +12,7 @@ DECLARE
     query text;
     full_stream_name text;
 BEGIN
-    full_stream_name := stream_name;
+    full_stream_name := lower(stream_name);
     IF NOT full_stream_name LIKE 'events_%' THEN
         IF full_stream_name LIKE '_%' THEN
             full_stream_name := 'events' || full_stream_name;
@@ -49,4 +49,3 @@ END;
 $$;
 
 -- migrate:down
-

@@ -129,7 +129,7 @@
                         @if (showImagePreview)
                         {
                             <TemplateColumn Title="@L["VisualRef"]" Class="col-preview ps-5">
-                                <a href="/book-view/@context.Book.Id" class="d-inline-block text-decoration-none transition-hover shadow-sm rounded overflow-hidden" 
+                                <a href="/book-view/@context.Book.BookId.Value" class="d-inline-block text-decoration-none transition-hover shadow-sm rounded overflow-hidden" 
                                    title="@L["BookDetails"]: @(!string.IsNullOrWhiteSpace(context.Book.Title?.Value) ? context.Book.Title.Value : L["NoTitle"].Value)">
                                     <div class="bg-surface-low rounded p-1" style="width: 48px; height: 68px; display: flex; align-items: center; justify-content: center;">
                                         @if (context.Book.ImageUrl != null && FSharpOption<Uri>.get_IsSome(context.Book.ImageUrl))
@@ -157,7 +157,7 @@
                                 </div>
                             </ColumnOptions>
                              <ChildContent>
-                                <a href="/book-view/@context.Book.Id" class="text-decoration-none text-reset transition-hover py-2 d-block">
+                                <a href="/book-view/@context.Book.BookId.Value" class="text-decoration-none text-reset transition-hover py-2 d-block">
                                     <div class="fw-bold mb-1">
                                         @if (!string.IsNullOrWhiteSpace(context.Book.Title?.Value))
                                         {

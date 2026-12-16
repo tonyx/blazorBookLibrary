@@ -27,14 +27,14 @@ type ReservationService
     (
         eventStore: IEventStore<string>,
         messageSenders: MessageSenders,
-        bookViewerAsync: AggregateViewerAsync2<Book>,
-        authorViewerAsync: AggregateViewerAsync2<Author>,
-        editorViewerAsync: AggregateViewerAsync2<Editor>,
-        reservationViewerAsync: AggregateViewerAsync2<Reservation>,
-        loanViewerAsync: AggregateViewerAsync2<Loan>,
+        bookViewerAsync: AggregateViewerAsync2<BookAggregate>,
+        authorViewerAsync: AggregateViewerAsync2<AuthorAggregate>,
+        editorViewerAsync: AggregateViewerAsync2<EditorAggregate>,
+        reservationViewerAsync: AggregateViewerAsync2<ReservationAggregate>,
+        loanViewerAsync: AggregateViewerAsync2<LoanAggregate>,
         userViewerAsync: AggregateViewerAsync2<User>,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
-        distributionPointViewerAsync: AggregateViewerAsync2<DistributionPoint>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
+        distributionPointViewerAsync: AggregateViewerAsync2<DistributionPointAggregate>,
         userTenantResolverService: IUserTenantResolverService,
         usersService: IUserService,
         notificationDispatcher: INotificationDispatcher,
@@ -46,21 +46,21 @@ type ReservationService
     let checkIsGlobalAdminOrTenantManager (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
     let checkIsGlobalAdminOrTenantManagerOrPublicTenant (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManagerOrPublicTenant tenant context
         }
 
     let checkIsGlobalAdminOrTenantManagerOrSelf (context: UserContext) (ct: CancellationToken) (userId: UserId) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManagerOrSelf tenant context userId
         }
 
@@ -76,28 +76,28 @@ type ReservationService
         let messageSenders = MessageSenders.NoSender
 
         let bookViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Book, BookEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<BookAggregate, BookEvent, string> eventStore
 
         let authorViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Author, AuthorEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<AuthorAggregate, AuthorEvent, string> eventStore
 
         let editorViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Editor, EditorEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<EditorAggregate, EditorEvent, string> eventStore
 
         let reservationViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Reservation, ReservationEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<ReservationAggregate, ReservationEvent, string> eventStore
 
         let loanViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Loan, LoanEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<LoanAggregate, LoanEvent, string> eventStore
 
         let userViewerAsync =
             getAggregateStorageFreshStateViewerAsync<User, UserEvent, string> eventStore
 
         let tenantViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore
 
         let distributionPointViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<DistributionPoint, DistributionPointEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<DistributionPointAggregate, DistributionPointEvent, string> eventStore
 
         let maxReservations =
             configuration.GetValue<int>("BooksLibrary:MaxReservationsPerUser", 3)
@@ -153,9 +153,9 @@ type ReservationService
         fun (ct: Option<CancellationToken>) ->
             taskResult {
                 let ct = ct |> Option.defaultValue CancellationToken.None
-                let! reservation = reservationViewerAsync (ct |> Some) id.Value |> TaskResult.map snd
+                let! reservation = reservationViewerAsync (ct |> Some) id.Value |> TaskResult.map (fun (_, r) -> r.Value)
                 let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-                let! book = bookViewerAsync (ct |> Some) reservation.BookId.Value |> TaskResult.map snd
+                let! book = bookViewerAsync (ct |> Some) reservation.BookId.Value |> TaskResult.map (fun (_, b) -> b.Value)
 
                 do!
                     book.TenantId = tenantId
@@ -182,7 +182,7 @@ type ReservationService
         taskResult {
             let ct = ct |> Option.defaultValue CancellationToken.None
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! reservation = reservationViewerAsync (ct |> Some) reservationId.Value |> TaskResult.map snd
+            let! reservation = reservationViewerAsync (ct |> Some) reservationId.Value |> TaskResult.map (fun (_, r) -> r.Value)
             do!
                 reservation.TenantId = tenantId
                 |> Result.ofBool $"Reservation tenant id {reservation.TenantId} does not match user tenant id {tenantId}"
@@ -200,7 +200,7 @@ type ReservationService
             let cancelReservationCommand = ReservationCommand.Cancel reason
 
             return! 
-                runAggregateCommandMdAsync<Reservation, ReservationEvent,string>
+                runAggregateCommandMdAsync<ReservationAggregate, ReservationEvent,string>
                     reservationId.Value
                     eventStore
                     messageSenders
@@ -234,7 +234,7 @@ type ReservationService
 
         taskResult {
             let ct = defaultArg ct CancellationToken.None
-            let! book = bookViewerAsync (Some ct) reservation.BookId.Value |> TaskResult.map snd
+            let! book = bookViewerAsync (Some ct) reservation.BookId.Value |> TaskResult.map (fun (_, b) -> b.Value)
 
             do!
                 reservation.TimeSlot.IsFutureOf(dateTime)
@@ -246,7 +246,8 @@ type ReservationService
                     reservation.TenantId = book.TenantId
                     |> Result.ofBool $"Book tenant id {book.TenantId} does not match reservation tenant id {reservation.TenantId}"
 
-                let! (_, tenant) = tenantViewerAsync (ct |> Some) book.TenantId.Value
+                let! (_, tenantAgg) = tenantViewerAsync (ct |> Some) book.TenantId.Value
+                let tenant = tenantAgg.Value
                 do!
                     (tenant.TenantId = TenantId.Default || tenant.TenantVisibility.IsPublic)
                     |> Result.ofBool "Guest reservations and loans are only allowed for public libraries"
@@ -260,21 +261,21 @@ type ReservationService
                 do! book.NoLoan |> Result.ofBool "Book is currently loaned"
 
                 let! (alreadyExistingReservations: Reservation list) =
-                    StateView.getAllFilteredAggregateStatesAsync<Reservation, ReservationEvent, string>
-                        (fun r -> r.BookId = book.BookId && r.TenantId = book.TenantId && r.IsPending)
+                    StateView.getAllFilteredAggregateStatesAsync<ReservationAggregate, ReservationEvent, string>
+                        (fun r -> r.Value.BookId = book.BookId && r.Value.TenantId = book.TenantId && r.Value.IsPending)
                         eventStore
                         (Some ct)
-                    |> TaskResult.map (List.ofSeq >> List.map snd)
+                    |> TaskResult.map (List.ofSeq >> List.map (fun (_, r) -> r.Value))
                 do!
                     alreadyExistingReservations.IsEmpty
                     |> Result.ofBool "Book already has active reservations"
 
                 let! result =
-                    runInitAsync<Reservation, ReservationEvent, string> eventStore messageSenders reservation (ct |> Some)
+                    runInitAsync<ReservationAggregate, ReservationEvent, string> eventStore messageSenders (ReservationAggregate reservation) (ct |> Some)
 
-                let key = DetailsCacheKey.OfType typeof<RefreshableTenantDetails> reservation.Id
+                let key = DetailsCacheKey.OfType typeof<RefreshableTenantDetails> reservation.ReservationId.Value
                 let _ =
-                    DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| reservation.Id |] key
+                    DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| reservation.ReservationId.Value |] key
 
                 let managersAndOwner =
                     tenant.Patrons
@@ -290,7 +291,7 @@ type ReservationService
                             managerContext,
                             managerOrOwnerId,
                             book.TenantId,
-                            Some $"/reservations/{reservation.Id}/manager",
+                            Some $"/reservations/{reservation.ReservationId.Value}/manager",
                             ct
                         )
                         |> Task.map (fun _ -> Ok ())
@@ -308,14 +309,14 @@ type ReservationService
                 do! checkIsGlobalAdminOrTenantManagerOrSelf context ct patronUserId
 
                 let! userReservations =
-                    StateView.getAllFilteredAggregateStatesAsync<Reservation, ReservationEvent, string>
+                    StateView.getAllFilteredAggregateStatesAsync<ReservationAggregate, ReservationEvent, string>
                         (fun r ->
-                            match r.Patron with
-                            | RegisteredUser u -> u = patronUserId && r.TenantId = tenantId && r.IsPending
+                            match r.Value.Patron with
+                            | RegisteredUser u -> u = patronUserId && r.Value.TenantId = tenantId && r.Value.IsPending
                             | Guest _ -> false)
                         eventStore
                         (Some ct)
-                    |> TaskResult.map (List.ofSeq >> List.map snd)
+                    |> TaskResult.map (List.ofSeq >> List.map (fun (_, r) -> r.Value))
 
                 let! userHasEnoughReservations =
                     userReservations.Length < maxReservations
@@ -327,7 +328,8 @@ type ReservationService
                     tenantId = book.TenantId
                     |> Result.ofBool $"Book tenant id {book.TenantId} does not match user tenant id {tenantId}"
 
-                let! (_, tenant) = tenantViewerAsync (ct |> Some) tenantId.Value
+                let! (_, tenantAgg) = tenantViewerAsync (ct |> Some) tenantId.Value
+                let tenant = tenantAgg.Value
 
                 let! noOverlaps =
                     alreadyExistingReservations
@@ -337,18 +339,18 @@ type ReservationService
                 let! userDetails = usersService.GetUserDetailsAsync(context, user.UserId, ct)
 
                 let! result =
-                    runInitAsync<Reservation, ReservationEvent, string> eventStore messageSenders reservation (ct |> Some)
+                    runInitAsync<ReservationAggregate, ReservationEvent, string> eventStore messageSenders (ReservationAggregate reservation) (ct |> Some)
 
-                let key = DetailsCacheKey.OfType typeof<RefreshableTenantDetails> reservation.Id
+                let key = DetailsCacheKey.OfType typeof<RefreshableTenantDetails> reservation.ReservationId.Value
                 let _ =
-                    DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| reservation.Id |] key
+                    DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| reservation.ReservationId.Value |] key
 
                 let! _ =
                     notificationDispatcher.DispatchNotificationAsync(
                         context,
                         patronUserId,
                         tenantId,
-                        Some $"/reservations/{reservation.Id}",
+                        Some $"/reservations/{reservation.ReservationId.Value}",
                         ct
                     )
                     |> Task.map (fun _ -> Ok ())
@@ -367,7 +369,7 @@ type ReservationService
                             managerContext,
                             managerOrOwnerId,
                             tenantId,
-                            Some $"/reservations/{reservation.Id}/manager",
+                            Some $"/reservations/{reservation.ReservationId.Value}/manager",
                             ct
                         )
                         |> Task.map (fun _ -> Ok ())
@@ -390,8 +392,8 @@ type ReservationService
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             let! reservations =
-                StateView.getAllAggregateStatesAsync<Reservation, ReservationEvent, string> eventStore (Some ct)
-                |> TaskResult.map (fun reservations -> reservations |> List.map snd)
+                StateView.getAllAggregateStatesAsync<ReservationAggregate, ReservationEvent, string> eventStore (Some ct)
+                |> TaskResult.map (fun reservations -> reservations |> List.map (fun (_, r) -> r.Value))
 
             return reservations |> List.filter (fun r -> r.TenantId = tenantId)
         }
@@ -408,7 +410,7 @@ type ReservationService
             // | Guest _ ->
             //     do! checkIsGlobalAdminOrTenantManager context ct
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! result = reservationViewerAsync (Some ct) id.Value |> TaskResult.map snd
+            let! result = reservationViewerAsync (Some ct) id.Value |> TaskResult.map (fun (_, r) -> r.Value)
 
             do!
                 result.TenantId = tenantId
@@ -443,7 +445,7 @@ type ReservationService
                 do! checkIsGlobalAdminOrTenantManager context ct
 
             let! result =
-                runDeleteAsync<Reservation, ReservationEvent, string>
+                runDeleteAsync<ReservationAggregate, ReservationEvent, string>
                     eventStore
                     messageSenders
                     reservationId.Value
@@ -477,11 +479,11 @@ type ReservationService
             let now = DateTime.UtcNow
 
             let! expiredReservations =
-                StateView.getAllFilteredAggregateStatesAsync<Reservation, ReservationEvent, string>
-                    (fun reservation -> reservation.IsExpired now && reservation.TenantId = tenantId)
+                StateView.getAllFilteredAggregateStatesAsync<ReservationAggregate, ReservationEvent, string>
+                    (fun reservation -> reservation.Value.IsExpired now && reservation.Value.TenantId = tenantId)
                     eventStore
                     (Some ct)
-                |> TaskResult.map (fun reservations -> reservations |> List.map snd)
+                |> TaskResult.map (fun reservations -> reservations |> List.map (fun (_, r) -> r.Value))
 
             let! result =
                 expiredReservations
@@ -526,7 +528,7 @@ type ReservationService
             let generatePinCommand = ReservationCommand.GeneratePickupPin(pinHash, expiresAt)
 
             let! _ =
-                runAggregateCommandMdAsync<Reservation, ReservationEvent, string>
+                runAggregateCommandMdAsync<ReservationAggregate, ReservationEvent, string>
                     id.Value
                     eventStore
                     messageSenders
@@ -543,11 +545,11 @@ type ReservationService
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             let! reservations =
-                StateView.getAllFilteredAggregateStatesAsync<Reservation, ReservationEvent, string>
-                    (fun r -> r.BookId = bookId && r.TenantId = tenantId && r.IsPending)
+                StateView.getAllFilteredAggregateStatesAsync<ReservationAggregate, ReservationEvent, string>
+                    (fun r -> r.Value.BookId = bookId && r.Value.TenantId = tenantId && r.Value.IsPending)
                     eventStore
                     (Some ct)
-                |> TaskResult.map (List.ofSeq >> List.map snd)
+                |> TaskResult.map (List.ofSeq >> List.map (fun (_, r) -> r.Value))
 
             return reservations
         }
@@ -562,14 +564,14 @@ type ReservationService
                 | UserContext.Anonymous  -> Error "User is not authenticated"
                 
             let! reservations =
-                StateView.getAllFilteredAggregateStatesAsync<Reservation, ReservationEvent, string>
+                StateView.getAllFilteredAggregateStatesAsync<ReservationAggregate, ReservationEvent, string>
                     (fun r ->
-                        match r.Patron with
-                        | RegisteredUser u -> u = userId && r.TenantId = tenantId && r.IsPending
+                        match r.Value.Patron with
+                        | RegisteredUser u -> u = userId && r.Value.TenantId = tenantId && r.Value.IsPending
                         | Guest _ -> false)
                     eventStore
                     (Some ct)
-                |> TaskResult.map (List.ofSeq >> List.map snd)
+                |> TaskResult.map (List.ofSeq >> List.map (fun (_, r) -> r.Value))
 
             let! reservationDetails =
                 reservations
@@ -583,20 +585,20 @@ type ReservationService
     member this.IsReservationFirstInQueueAsync(context: UserContext, reservationId: ReservationId, ?ct: CancellationToken) =
         let ct = defaultArg ct CancellationToken.None
         taskResult {
-            let! reservation = reservationViewerAsync (Some ct) reservationId.Value |> TaskResult.map snd
+            let! reservation = reservationViewerAsync (Some ct) reservationId.Value |> TaskResult.map (fun (_, r) -> r.Value)
             if not reservation.IsPending then
                 return false
             else
-                let! book = bookViewerAsync (Some ct) reservation.BookId.Value |> TaskResult.map snd
+                let! book = bookViewerAsync (Some ct) reservation.BookId.Value |> TaskResult.map (fun (_, b) -> b.Value)
                 if not book.NoLoan then
                     return false
                 else
                     let! pendingReservations =
-                        StateView.getAllFilteredAggregateStatesAsync<Reservation, ReservationEvent, string>
-                            (fun r -> r.BookId = reservation.BookId && r.TenantId = reservation.TenantId && r.IsPending)
+                        StateView.getAllFilteredAggregateStatesAsync<ReservationAggregate, ReservationEvent, string>
+                            (fun r -> r.Value.BookId = reservation.BookId && r.Value.TenantId = reservation.TenantId && r.Value.IsPending)
                             eventStore
                             (Some ct)
-                        |> TaskResult.map (List.ofSeq >> List.map snd)
+                        |> TaskResult.map (List.ofSeq >> List.map (fun (_, r) -> r.Value))
 
                     let firstInQueue =
                         pendingReservations
@@ -653,11 +655,11 @@ type ReservationService
                 do! checkIsGlobalAdminOrTenantManager context ct
 
                 let! reservations =
-                    StateView.getAllFilteredAggregateStatesAsync<Reservation, ReservationEvent, string>
-                        (fun reservation -> reservation.IsPending && reservation.TenantId = tenantId)
+                    StateView.getAllFilteredAggregateStatesAsync<ReservationAggregate, ReservationEvent, string>
+                        (fun reservation -> reservation.Value.IsPending && reservation.Value.TenantId = tenantId)
                         eventStore
                         (Some ct)
-                    |> TaskResult.map (fun reservations -> reservations |> List.map snd)
+                    |> TaskResult.map (fun reservations -> reservations |> List.map (fun (_, r) -> r.Value))
 
                 let! reservationDetails =
                     reservations

@@ -22,9 +22,9 @@ type NotificationService
     (
         eventStore: IEventStore<string>,
         messageSenders: MessageSenders,
-        notificationViewerAsync: AggregateViewerAsync2<Notification>,
+        notificationViewerAsync: AggregateViewerAsync2<NotificationAggregate>,
         userTenantResolverService: IUserTenantResolverService,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         logger: ILogger<INotificationService>,
         hubContext: IHubContext<LibraryHub>
     ) =
@@ -33,8 +33,8 @@ type NotificationService
         let connectionString = secretsReader.GetBookLibraryConnectionString()
         let messageSenders = MessageSenders.NoSender
         let eventStore = PgStorage.PgEventStore connectionString
-        let tenantViewerAsync = getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore
-        let notificationViewerAsync = getAggregateStorageFreshStateViewerAsync<Notification, BookLibrary.Domain.NotificationEvent, string> eventStore
+        let tenantViewerAsync = getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore
+        let notificationViewerAsync = getAggregateStorageFreshStateViewerAsync<NotificationAggregate, BookLibrary.Domain.NotificationEvent, string> eventStore
         NotificationService(eventStore, messageSenders, notificationViewerAsync, userTenantResolverService, tenantViewerAsync, logger, hubContext)
 
     member this.GetUnreadNotificationsForUser (context: UserContext, ?ct: CancellationToken) =
@@ -44,13 +44,13 @@ type NotificationService
                 match context with
                 | UserContext.Authenticated (uId, _) -> Ok uId
                 | _ -> Error "Access denied: unauthenticated"
-            let filter = fun (n: Notification) -> n.UserId = userId && not n.IsRead
+            let filter = fun (n: NotificationAggregate) -> n.Value.UserId = userId && not n.Value.IsRead
             let! states = 
-                StateView.getAllFilteredAggregateStatesAsync<Notification, NotificationEvent, string>
+                StateView.getAllFilteredAggregateStatesAsync<NotificationAggregate, NotificationEvent, string>
                     filter
                     eventStore
                     (ct |> Some)
-            let resultList = states |>> snd |> List.sortByDescending (fun n -> n.CreatedAt)
+            let resultList = states |>> (fun (_, n) -> n.Value) |> List.sortByDescending (fun n -> n.CreatedAt)
             return resultList
         }
 
@@ -61,20 +61,21 @@ type NotificationService
                 match context with
                 | UserContext.Authenticated (uId, _) -> Ok uId
                 | _ -> Error "Access denied: unauthenticated"
-            let filter = fun (n: Notification) -> n.UserId = userId
+            let filter = fun (n: NotificationAggregate) -> n.Value.UserId = userId
             let! states = 
-                StateView.getAllFilteredAggregateStatesAsync<Notification, NotificationEvent, string>
+                StateView.getAllFilteredAggregateStatesAsync<NotificationAggregate, NotificationEvent, string>
                     filter
                     eventStore
                     (ct |> Some)
-            let resultList = states |>> snd |> List.sortByDescending (fun n -> n.CreatedAt)
+            let resultList = states |>> (fun (_, n) -> n.Value) |> List.sortByDescending (fun n -> n.CreatedAt)
             return resultList
         }
 
     member this.MarkAsRead (context: UserContext, notificationId: NotificationId, ?ct: CancellationToken) =
         taskResult {
 
-            let! (_, notification) = notificationViewerAsync ct notificationId.Value
+            let! (_, notificationAgg) = notificationViewerAsync ct notificationId.Value
+            let notification = notificationAgg.Value
             let! userId =
                 match context with
                 | UserContext.Authenticated (uId, _) -> Ok uId
@@ -84,13 +85,14 @@ type NotificationService
                 ()
             else
                 let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct |> Option.defaultValue CancellationToken.None)
-                let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+                let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+                let tenant = tenantAgg.Value
                 if not (tenant.IsManager userId) then
                     return! Error "Access denied: cannot modify another user's notifications"
 
             let command = NotificationCommand.MarkAsRead
             let! _ = 
-                runAggregateCommandMdAsync<Notification, NotificationEvent, string>
+                runAggregateCommandMdAsync<NotificationAggregate, NotificationEvent, string>
                     notificationId.Value
                     eventStore
                     messageSenders
@@ -120,15 +122,16 @@ type NotificationService
                 ()
             else
                 let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct |> Option.defaultValue CancellationToken.None)
-                let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+                let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+                let tenant = tenantAgg.Value
                 if not (tenant.IsManager userId) then
                     return! Error "Access denied: unauthorized to create this notification"
 
             let! _ = 
-                runInitAsync<Notification, NotificationEvent, string>
+                runInitAsync<NotificationAggregate, NotificationEvent, string>
                     eventStore
                     messageSenders
-                    notification
+                    (NotificationAggregate notification)
                     ct
             do! 
                 task {

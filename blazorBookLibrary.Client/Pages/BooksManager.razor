@@ -203,7 +203,7 @@ else
                                 </ColumnOptions>
                                 <ChildContent>
                                     <div class="d-flex align-items-center gap-2">
-                                        <a href="/book-edit/@context.Book.Id" class="text-decoration-none text-reset transition-hover py-2 d-inline-flex align-items-center" title="@L["Edit"]">
+                                        <a href="/book-edit/@context.Book.BookId.Value" class="text-decoration-none text-reset transition-hover py-2 d-inline-flex align-items-center" title="@L["Edit"]">
                                             @if (!string.IsNullOrWhiteSpace(context.Book.Title?.Value))
                                             {
                                                 @context.Book.Title.Value
@@ -215,7 +215,7 @@ else
                                                 </span>
                                             }
                                         </a>
-                                        <a href="/book-edit/@context.Book.Id" class="text-muted opacity-50 hover-opacity-100 transition-hover" title="@L["Edit"]">
+                                        <a href="/book-edit/@context.Book.BookId.Value" class="text-muted opacity-50 hover-opacity-100 transition-hover" title="@L["Edit"]">
                                             <i class="bi bi-pencil" style="font-size: 0.85rem;"></i>
                                         </a>
                                         @if (FSharpOption<SbnCode>.get_IsSome(context.Book.SbnCode))
@@ -1092,7 +1092,7 @@ else
                                                 </span>
                                             </div>
                                         </div>
-                                        <a href="/book-edit/@dup.Book.Id" target="_blank" class="btn btn-sm btn-outline-secondary rounded-pill px-3 flex-shrink-0" title="@L["Edit"]">
+                                        <a href="/book-edit/@dup.Book.BookId.Value" target="_blank" class="btn btn-sm btn-outline-secondary rounded-pill px-3 flex-shrink-0" title="@L["Edit"]">
                                             <i class="bi bi-box-arrow-up-right me-1"></i>@L["View"]
                                         </a>
                                     </div>

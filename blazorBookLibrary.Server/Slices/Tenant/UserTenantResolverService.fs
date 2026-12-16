@@ -34,7 +34,7 @@ type UserTenantResolverService(
     userViewerAsync: AggregateViewerAsync2<User>,
     cookieService: ICookieService
 ) =
-    let tenantViewerAsync = getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore
+    let tenantViewerAsync = getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore
 
     let isTenantPublic (tenantId: TenantId, ct: CancellationToken) =
         task {
@@ -43,7 +43,7 @@ type UserTenantResolverService(
             else
                 let! tenantRes = tenantViewerAsync (Some ct) tenantId.Value
                 match tenantRes with
-                | Ok (_, tenant) -> return Ok tenant.TenantVisibility.IsPublic
+                | Ok (_, tenant) -> return Ok tenant.Value.TenantVisibility.IsPublic
                 | Error _ -> return Ok false
         }
 
@@ -125,7 +125,7 @@ type UserTenantResolverService(
                     task {
                         let! res = tenantViewerAsync (Some ctValue) resolvedTenantId.Value
                         match res with
-                        | Ok (_, t) -> return Some t
+                        | Ok (_, t) -> return Some t.Value
                         | Error _ -> return None
                     }
                 match tenantOpt with
@@ -147,7 +147,7 @@ type UserTenantResolverService(
                                 task {
                                     let! res = tenantViewerAsync (Some ctValue) u.CurrentTenant.Value
                                     match res with
-                                    | Ok (_, t) -> return Some t
+                                    | Ok (_, t) -> return Some t.Value
                                     | Error _ -> return None
                                 }
                             match userTenantOpt with
@@ -177,9 +177,9 @@ type UserTenantResolverService(
             let! activeTenantId = this.GetTenantForUser (context, ctValue)
             
             let! allTenantsWithId = 
-                StateView.getAllFilteredAggregateStatesAsync<Tenant, TenantEvent, string> 
+                StateView.getAllFilteredAggregateStatesAsync<TenantAggregate, TenantEvent, string> 
                     (fun _ -> true) eventStore (Some ctValue)
-            let allTenants = allTenantsWithId |> List.map snd
+            let allTenants = allTenantsWithId |> List.map (fun (_, t) -> t.Value)
 
             match scope with
             | TenantScope.ActiveTenantOnly ->

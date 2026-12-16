@@ -11,8 +11,9 @@ type EditorEvent =
     | NameUpdated of Name * DateTime
     | EditorSealed of DateTime
     | EditorUnsealed of DateTime
-    interface Event<Editor> with
-        member this.Process (editor: Editor) =
+    interface Event<EditorAggregate> with
+        member this.Process (editorAggregate: EditorAggregate) : Result<EditorAggregate, string> =
+            let editor = editorAggregate.Value
             match this with
             | NoOp ->
                 Ok editor
@@ -22,6 +23,7 @@ type EditorEvent =
                 editor.Seal dateTime
             | EditorUnsealed dateTime ->
                 editor.Unseal dateTime
+            |> Result.map EditorAggregate
 
     static member Deserialize (x: string): Result<EditorEvent, string> =
         try

@@ -19,8 +19,9 @@ type AuthorEvent =
     | WikipediaUriUpdated of Uri * DateTime
     | WikipediaUriRemoved of DateTime
 
-    interface Event<Author> with
-        member this.Process(author: Author) : Result<Author, string> =
+    interface Event<AuthorAggregate> with
+        member this.Process(authorAggregate: AuthorAggregate) : Result<AuthorAggregate, string> =
+            let author = authorAggregate.Value
             match this with
             | NoOp -> Ok author
             | Renamed(name, dateTime) -> author.Rename name dateTime
@@ -34,6 +35,7 @@ type AuthorEvent =
             | Unsealed dateTime -> author.Unseal dateTime
             | BookAdded bookId -> author |> Ok
             | BookRemoved bookId -> author |> Ok
+            |> Result.map AuthorAggregate
 
 
     static member Deserialize(x: string) : Result<AuthorEvent, string> =

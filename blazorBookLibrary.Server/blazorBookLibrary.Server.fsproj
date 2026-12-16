@@ -57,24 +57,33 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="Slices/Book/BookAggregate.fs" />
     <Compile Include="Slices/Book/Events.fs" />
     <Compile Include="Slices/Book/Commands.fs" />
+    <Compile Include="Slices/Author/AuthorAggregate.fs" />
     <Compile Include="Slices/Author/Events.fs" />
     <Compile Include="Slices/Author/Commands.fs" />
+    <Compile Include="Slices/Editor/EditorAggregate.fs" />
     <Compile Include="Slices/Editor/Events.fs" />
     <Compile Include="Slices/Editor/Commands.fs" />
+    <Compile Include="Slices/Reservation/ReservationAggregate.fs" />
     <Compile Include="Slices/Reservation/Events.fs" />
     <Compile Include="Slices/Reservation/Commands.fs" />
+    <Compile Include="Slices/Loan/LoanAggregate.fs" />
     <Compile Include="Slices/Loan/Events.fs" />
     <Compile Include="Slices/Loan/Commands.fs" />
     <Compile Include="Slices/User/Events.fs" />
     <Compile Include="Slices/User/Commands.fs" />
+    <Compile Include="Slices/Review/ReviewAggregate.fs" />
     <Compile Include="Slices/Review/Events.fs" />
     <Compile Include="Slices/Review/Commands.fs" />
+    <Compile Include="Slices/DistributionPoint/DistributionPointAggregate.fs" />
     <Compile Include="Slices/DistributionPoint/Events.fs" />
     <Compile Include="Slices/DistributionPoint/Commands.fs" />
+    <Compile Include="Slices/Tenant/TenantAggregate.fs" />
     <Compile Include="Slices/Tenant/Events.fs" />
     <Compile Include="Slices/Tenant/Commands.fs" />
+    <Compile Include="Slices/Notification/NotificationAggregate.fs" />
     <Compile Include="Slices/Notification/Events.fs" />
     <Compile Include="Slices/Notification/Commands.fs" />
 

@@ -10,8 +10,9 @@ type LoanEvent =
     | NoOp
     | LoanReturned of DateTime
     | LoanArchived of DateTime
-    interface Event<Loan> with
-        member this.Process (loan: Loan) =
+    interface Event<LoanAggregate> with
+        member this.Process (loanAggregate: LoanAggregate) : Result<LoanAggregate, string> =
+            let loan = loanAggregate.Value
             match this with
             | NoOp ->
                 Ok loan
@@ -19,6 +20,7 @@ type LoanEvent =
                 loan.Return dateTime
             | LoanArchived dateTime ->
                 loan.Archive dateTime
+            |> Result.map LoanAggregate
 
     static member Deserialize (x: string): Result<LoanEvent, string> =
         try

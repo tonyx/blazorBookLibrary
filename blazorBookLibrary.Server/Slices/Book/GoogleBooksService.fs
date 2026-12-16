@@ -54,7 +54,7 @@ type GoogleBooksService
     (
         httpClient: HttpClient,
         configuration: IConfiguration,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         userTenantResolverService: IUserTenantResolverService
     ) =
     let apiKey = configuration.["GoogleBookApiKey"]
@@ -94,7 +94,7 @@ type GoogleBooksService
     let checkIsGlobalAdminOrTenantManager (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
@@ -216,7 +216,7 @@ type GoogleBooksService
         GoogleBooksService(
             httpClient,
             configuration,
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> (
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> (
                 PgStorage.PgEventStore(secretsReader.GetBookLibraryConnectionString())
             ),
             userTenantResolverService

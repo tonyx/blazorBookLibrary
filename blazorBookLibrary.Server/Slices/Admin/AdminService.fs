@@ -33,20 +33,20 @@ type AdminService
         messageSender: MessageSenders,
         vectorDbService: IVectorDbService,
         bookService: IBookService,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         userTenantResolverService: IUserTenantResolverService
     ) =
     let checkIsGlobalAdminOrTenantManager (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (Some ct) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (Some ct) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
     let checkIsGlobalAdminOrTenantManagerForDistributionPoint (context: UserContext) (ct: CancellationToken) (dpId: DistributionPointId) =
         taskResult {
             let! (_, dp) =
-                StateView.getAggregateFreshStateAsync<DistributionPoint, DistributionPointEvent, string>
+                StateView.getAggregateFreshStateAsync<DistributionPointAggregate, DistributionPointEvent, string>
                     dpId.Value
                     eventStore
                     (Some ct)
@@ -54,10 +54,10 @@ type AdminService
             | UserContext.Authenticated(_, roles) when roles |> List.contains Role.Admin -> return ()
             | _ ->
                 let! callerTenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-                if dp.TenantId <> callerTenantId then
+                if dp.Value.TenantId <> callerTenantId then
                     return! Error "Distribution point does not belong to the user's tenant"
                 else
-                    let! tenant = tenantViewerAsync (Some ct) callerTenantId.Value |> TaskResult.map snd
+                    let! tenant = tenantViewerAsync (Some ct) callerTenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
                     return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
@@ -74,7 +74,7 @@ type AdminService
             MessageSenders.NoSender,
             vectorDbService,
             bookService,
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> (
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> (
                 PgStorage.PgEventStore(secretsReader.GetBookLibraryConnectionString())
             ),
             userTenantResolverService
@@ -116,7 +116,7 @@ type AdminService
             let! booksWithEmbeddings = bookService.GetAllAsync(context, criteria = embeddingIsSome, ?ct = Some ct)
 
             let bookIdsEmbeddingIds =
-                booksWithEmbeddings |> List.map (fun b -> b.Id, b.OptionalEmbedding.Value)
+                booksWithEmbeddings |> List.map (fun b -> b.BookId.Value, b.OptionalEmbedding.Value)
 
             let embeddingIds = bookIdsEmbeddingIds |>> snd
             let! missingEmbeddingIds = vectorDbService.EnquiryForMissingEmbeddingsAsync(embeddingIds, ?ct = Some ct)
@@ -143,10 +143,10 @@ type AdminService
             do! checkIsGlobalAdminOrTenantManager context ct
 
             return!
-                runInitAsync<DistributionPoint, DistributionPointEvent, string>
+                runInitAsync<DistributionPointAggregate, DistributionPointEvent, string>
                     eventStore
                     messageSender
-                    distributionPoint
+                    (DistributionPointAggregate distributionPoint)
                     (Some ct)
                 |> TaskResult.ignore
         }
@@ -160,7 +160,7 @@ type AdminService
             let command = DistributionPointCommand.AddReferenceUser userId
 
             return!
-                runAggregateCommandMdAsync<DistributionPoint, DistributionPointEvent, string>
+                runAggregateCommandMdAsync<DistributionPointAggregate, DistributionPointEvent, string>
                     id.Value
                     eventStore
                     messageSender
@@ -179,7 +179,7 @@ type AdminService
             let command = DistributionPointCommand.RemoveReferenceUser userId
 
             return!
-                runAggregateCommandMdAsync<DistributionPoint, DistributionPointEvent, string>
+                runAggregateCommandMdAsync<DistributionPointAggregate, DistributionPointEvent, string>
                     id.Value
                     eventStore
                     messageSender
@@ -199,7 +199,7 @@ type AdminService
             let command = DistributionPointCommand.UpdateInfo info
 
             return!
-                runAggregateCommandMdAsync<DistributionPoint, DistributionPointEvent, string>
+                runAggregateCommandMdAsync<DistributionPointAggregate, DistributionPointEvent, string>
                     id.Value
                     eventStore
                     messageSender
@@ -218,7 +218,7 @@ type AdminService
             let command = DistributionPointCommand.Rename name
 
             return!
-                runAggregateCommandMdAsync<DistributionPoint, DistributionPointEvent, string>
+                runAggregateCommandMdAsync<DistributionPointAggregate, DistributionPointEvent, string>
                     id.Value
                     eventStore
                     messageSender
@@ -277,23 +277,23 @@ type AdminService
             let reportResult =
                 match normalizedType with
                 | "book" ->
-                    sanitizeAggregateStream<Book, BookEvent, string> eventStore aggregateId BookEvent.NoOp None
+                    sanitizeAggregateStream<BookAggregate, BookEvent, string> eventStore aggregateId BookEvent.NoOp None
                 | "author" ->
-                    sanitizeAggregateStream<Author, AuthorEvent, string> eventStore aggregateId AuthorEvent.NoOp None
+                    sanitizeAggregateStream<AuthorAggregate, AuthorEvent, string> eventStore aggregateId AuthorEvent.NoOp None
                 | "editor" ->
-                    sanitizeAggregateStream<Editor, EditorEvent, string> eventStore aggregateId EditorEvent.NoOp None
+                    sanitizeAggregateStream<EditorAggregate, EditorEvent, string> eventStore aggregateId EditorEvent.NoOp None
                 | "distributionpoint" ->
-                    sanitizeAggregateStream<DistributionPoint, DistributionPointEvent, string> eventStore aggregateId DistributionPointEvent.NoOp None
+                    sanitizeAggregateStream<DistributionPointAggregate, DistributionPointEvent, string> eventStore aggregateId DistributionPointEvent.NoOp None
                 | "loan" ->
-                    sanitizeAggregateStream<Loan, LoanEvent, string> eventStore aggregateId LoanEvent.NoOp None
+                    sanitizeAggregateStream<LoanAggregate, LoanEvent, string> eventStore aggregateId LoanEvent.NoOp None
                 | "reservation" ->
-                    sanitizeAggregateStream<Reservation, ReservationEvent, string> eventStore aggregateId ReservationEvent.NoOp None
+                    sanitizeAggregateStream<ReservationAggregate, ReservationEvent, string> eventStore aggregateId ReservationEvent.NoOp None
                 | "review" ->
-                    sanitizeAggregateStream<Review, ReviewEvent, string> eventStore aggregateId ReviewEvent.NoOp None
+                    sanitizeAggregateStream<ReviewAggregate, ReviewEvent, string> eventStore aggregateId ReviewEvent.NoOp None
                 | "user" ->
                     sanitizeAggregateStream<User, UserEvent, string> eventStore aggregateId UserEvent.NoOp None
                 | "tenant" ->
-                    sanitizeAggregateStream<Tenant, TenantEvent, string> eventStore aggregateId TenantEvent.NoOp None
+                    sanitizeAggregateStream<TenantAggregate, TenantEvent, string> eventStore aggregateId TenantEvent.NoOp None
                 | "mailqueue" ->
                     sanitizeAggregateStream<MailQueue, MailQueueEvent, string> eventStore aggregateId MailQueueEvent.NoOp None
                 | _ ->
@@ -318,23 +318,23 @@ type AdminService
             let reportsResult =
                 match normalizedType with
                 | "book" ->
-                    sanitizeAllAggregates<Book, BookEvent, string> eventStore BookEvent.NoOp None
+                    sanitizeAllAggregates<BookAggregate, BookEvent, string> eventStore BookEvent.NoOp None
                 | "author" ->
-                    sanitizeAllAggregates<Author, AuthorEvent, string> eventStore AuthorEvent.NoOp None
+                    sanitizeAllAggregates<AuthorAggregate, AuthorEvent, string> eventStore AuthorEvent.NoOp None
                 | "editor" ->
-                    sanitizeAllAggregates<Editor, EditorEvent, string> eventStore EditorEvent.NoOp None
+                    sanitizeAllAggregates<EditorAggregate, EditorEvent, string> eventStore EditorEvent.NoOp None
                 | "distributionpoint" ->
-                    sanitizeAllAggregates<DistributionPoint, DistributionPointEvent, string> eventStore DistributionPointEvent.NoOp None
+                    sanitizeAllAggregates<DistributionPointAggregate, DistributionPointEvent, string> eventStore DistributionPointEvent.NoOp None
                 | "loan" ->
-                    sanitizeAllAggregates<Loan, LoanEvent, string> eventStore LoanEvent.NoOp None
+                    sanitizeAllAggregates<LoanAggregate, LoanEvent, string> eventStore LoanEvent.NoOp None
                 | "reservation" ->
-                    sanitizeAllAggregates<Reservation, ReservationEvent, string> eventStore ReservationEvent.NoOp None
+                    sanitizeAllAggregates<ReservationAggregate, ReservationEvent, string> eventStore ReservationEvent.NoOp None
                 | "review" ->
-                    sanitizeAllAggregates<Review, ReviewEvent, string> eventStore ReviewEvent.NoOp None
+                    sanitizeAllAggregates<ReviewAggregate, ReviewEvent, string> eventStore ReviewEvent.NoOp None
                 | "user" ->
                     sanitizeAllAggregates<User, UserEvent, string> eventStore UserEvent.NoOp None
                 | "tenant" ->
-                    sanitizeAllAggregates<Tenant, TenantEvent, string> eventStore TenantEvent.NoOp None
+                    sanitizeAllAggregates<TenantAggregate, TenantEvent, string> eventStore TenantEvent.NoOp None
                 | "mailqueue" ->
                     sanitizeAllAggregates<MailQueue, MailQueueEvent, string> eventStore MailQueueEvent.NoOp None
                 | _ ->

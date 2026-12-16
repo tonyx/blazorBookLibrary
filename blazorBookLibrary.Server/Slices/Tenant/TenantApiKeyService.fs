@@ -21,7 +21,7 @@ type TenantApiKeyService
     (
         eventStore: IEventStore<string>,
         messageSenders: MessageSenders,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         userViewerAsync: AggregateViewerAsync2<User>,
         configuration: IConfiguration,
         mailNotificator: IMailNotificator,
@@ -29,7 +29,7 @@ type TenantApiKeyService
         logger: ILogger<ITenantApiKeyService>
     ) =
 
-    new(eventStore: IEventStore<string>, messageSenders: MessageSenders, tenantViewerAsync: AggregateViewerAsync2<Tenant>, configuration: IConfiguration) =
+    new(eventStore: IEventStore<string>, messageSenders: MessageSenders, tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>, configuration: IConfiguration) =
         let userViewerAsync =
             getAggregateStorageFreshStateViewerAsync<User, UserEvent, string> eventStore
         TenantApiKeyService(
@@ -48,7 +48,7 @@ type TenantApiKeyService
         let messageSenders = MessageSenders.NoSender
         let eventStore = PgStorage.PgEventStore connectionString
         let tenantViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore
         let userViewerAsync =
             getAggregateStorageFreshStateViewerAsync<User, UserEvent, string> eventStore
         TenantApiKeyService(
@@ -74,7 +74,7 @@ type TenantApiKeyService
         let messageSenders = MessageSenders.NoSender
         let eventStore = PgStorage.PgEventStore connectionString
         let tenantViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore
         let userViewerAsync =
             getAggregateStorageFreshStateViewerAsync<User, UserEvent, string> eventStore
         TenantApiKeyService(
@@ -90,11 +90,12 @@ type TenantApiKeyService
 
     member this.AddPartnerKey(context: UserContext, tenantId: TenantId, partnerApiKey: PartnerApiKey, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let cmd = TenantCommand.AddPartnerKey partnerApiKey
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -105,7 +106,8 @@ type TenantApiKeyService
 
     member this.AddPartnerKey (context: UserContext, tenantId: TenantId, partnerId: UserId, label: string, now: DateTime, ?expiresAt: DateTime, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
 
             let newKey = CatalogApiKey.New()
@@ -121,7 +123,7 @@ type TenantApiKeyService
 
             let cmd = TenantCommand.AddPartnerKey partnerKey
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -132,13 +134,14 @@ type TenantApiKeyService
 
     member this.RevokeCatalogKey(context: UserContext, tenantId: TenantId, catalogApiKey: CatalogApiKey, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let now = DateTime.UtcNow
             let targetKeyOpt = tenant.PartnerApiKeys |> List.tryFind (fun k -> k.Key = catalogApiKey)
             let cmd = TenantCommand.RevokeCatalogKey(catalogApiKey, now)
             let! result =
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -223,7 +226,8 @@ type TenantApiKeyService
 
     member this.RemovePartnerKey(context: UserContext, tenantId: TenantId, catalogApiKey: CatalogApiKey, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let keyToRemoveOpt = tenant.PartnerApiKeys |> List.tryFind (fun k -> k.Key = catalogApiKey)
             match keyToRemoveOpt with
@@ -231,7 +235,7 @@ type TenantApiKeyService
             | Some partnerKey ->
                 let cmd = TenantCommand.RemovePartnerKey partnerKey
                 return!
-                    runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                    runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                         tenantId.Value
                         eventStore
                         messageSenders
@@ -242,7 +246,8 @@ type TenantApiKeyService
 
     member this.ValidateCatalogKey(tenantId: TenantId, catalogApiKey: CatalogApiKey, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let configuredKeyOpt =
                 let cfg = configuration.["Catalog:ApiKey"]
                 if String.IsNullOrWhiteSpace cfg then None
@@ -252,7 +257,8 @@ type TenantApiKeyService
 
     member this.GetPartnerKeys(context: UserContext, tenantId: TenantId, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             return tenant.PartnerApiKeys
         }

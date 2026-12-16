@@ -1,8 +1,6 @@
 namespace BookLibrary.Domain
 
-open System.Text.Json
 open FsToolkit.ErrorHandling
-open Sharpino
 open BookLibrary.Shared.Commons
 open System
 open System.Globalization
@@ -69,55 +67,7 @@ type Paper =
             Tags = tags
         }
 
-type Book001 =
-    { TenantId: TenantId
-      BookId: BookId
-      Title: Title
-      ImageUrl: Option<Uri>
-      Description: Option<string>
-      OptionalEmbedding: Option<EmbeddingDataId>
-      Availability: Availability
-      DistributionPoint: Option<DistributionPointId>
-
-      Authors: List<AuthorId>
-      Translators: List<AuthorId>
-      Languages: List<CultureInfo>
-      CurrentLoan: Option<LoanId>
-      Editor: Option<EditorId>
-      MainCategory: Category
-      AdditionalCategories: List<Category>
-      Tags: List<Tag>
-      Year: Year
-      Isbn: Isbn
-      Sealed: Sealed }
-
-    with
-        member this.Upcast(): Book =
-            {
-                TenantId = this.TenantId
-                BookId = this.BookId
-                Title = this.Title
-                Papers = []
-                ImageUrl = this.ImageUrl
-                Description = this.Description
-                OptionalEmbedding = this.OptionalEmbedding
-                Availability = this.Availability
-                DistributionPoint = this.DistributionPoint
-                Authors = this.Authors
-                Translators = this.Translators
-                Languages = this.Languages
-                CurrentLoan = this.CurrentLoan
-                Editor = this.Editor
-                MainCategory = this.MainCategory
-                AdditionalCategories = this.AdditionalCategories
-                Tags = this.Tags
-                Year = this.Year
-                Isbn = this.Isbn
-                SbnCode = None
-                Sealed = this.Sealed
-            }
-
-and Book =
+type Book =
     { TenantId: TenantId
       BookId: BookId
       Title: Title
@@ -240,13 +190,13 @@ and Book =
 
     member this.UpdateTitle (title: Title) (dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Book is sealed"
+            do! this.Sealed.IsSealed(dateTime) |> not |> Result.requireTrue "Book is sealed"
             return { this with Title = title }
         }
 
     member this.UpdateDescription (description: string) (dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Book is sealed"
+            do! this.Sealed.IsSealed(dateTime) |> not |> Result.requireTrue "Book is sealed"
 
             return
                 { this with
@@ -255,14 +205,14 @@ and Book =
 
     member this.RemoveDescription(dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Book is sealed"
+            do! this.Sealed.IsSealed(dateTime) |> not |> Result.requireTrue "Book is sealed"
             return { this with Description = None }
         }
     member this.HasDescription = this.Description.IsSome
 
     member this.AddTag (tag: Tag) (dateTime: DateTime) =
         result {
-            do! tag.IsBookTag |> Result.ofBool $"Tag {tag} is not a book tag"
+            do! tag.IsBookTag |> Result.requireTrue $"Tag {tag} is not a book tag"
             return { this with Tags = this.Tags @ [ tag ] }
         }
 
@@ -285,7 +235,7 @@ and Book =
 
     member this.ClearTags(dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Book is sealed"
+            do! this.Sealed.IsSealed(dateTime) |> not |> Result.requireTrue "Book is sealed"
             return { this with Tags = [] }
         }
 
@@ -308,7 +258,7 @@ and Book =
 
     member this.RemoveEmbedding(dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Book is sealed"
+            do! this.Sealed.IsSealed(dateTime) |> not |> Result.requireTrue "Book is sealed"
             return { this with OptionalEmbedding = None }
         }
 
@@ -373,7 +323,7 @@ and Book =
                 this.Authors
                 |> List.contains author
                 |> not
-                |> Result.ofBool "Author already in book"
+                |> Result.requireTrue "Author already in book"
 
             return
                 { this with
@@ -386,7 +336,7 @@ and Book =
                 this.Translators
                 |> List.contains translator
                 |> not
-                |> Result.ofBool "Translator already in book"
+                |> Result.requireTrue "Translator already in book"
 
             return
                 { this with
@@ -398,7 +348,7 @@ and Book =
             do!
                 this.Translators
                 |> List.contains translator
-                |> Result.ofBool "Translator not in book"
+                |> Result.requireTrue "Translator not in book"
 
             return
                 { this with
@@ -411,7 +361,7 @@ and Book =
                 this.Languages
                 |> List.contains language
                 |> not
-                |> Result.ofBool "Language already in book"
+                |> Result.requireTrue "Language already in book"
 
             return
                 { this with
@@ -420,7 +370,7 @@ and Book =
 
     member this.RemoveLanguage (language: CultureInfo) (dateTime: DateTime) =
         result {
-            do! this.Languages |> List.contains language |> Result.ofBool "Language not in book"
+            do! this.Languages |> List.contains language |> Result.requireTrue "Language not in book"
 
             return
                 { this with
@@ -429,7 +379,7 @@ and Book =
 
     member this.RemoveAuthor (author: AuthorId) (dateTime: DateTime) =
         result {
-            do! this.Authors |> List.contains author |> Result.ofBool "Author not in book"
+            do! this.Authors |> List.contains author |> Result.requireTrue "Author not in book"
 
             return
                 { this with
@@ -441,7 +391,7 @@ and Book =
 
     member this.RemoveImageUrl(dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Book is sealed"
+            do! this.Sealed.IsSealed(dateTime) |> not |> Result.requireTrue "Book is sealed"
             return { this with ImageUrl = None }
         }
 
@@ -451,27 +401,27 @@ and Book =
                 this.CurrentLoan
                 |> Option.isSome
                 |> not
-                |> Result.ofBool "Book is already on loan"
+                |> Result.requireTrue "Book is already on loan"
 
             return { this with CurrentLoan = Some loanId }
         }
 
     member this.SetCurrentLoanFromReservation (reservationId: ReservationId) (loanId: LoanId) (dateTime: DateTime) =
         result {
-            do! this.CurrentLoan |> Option.isNone |> Result.ofBool "Book is already on loan"
+            do! this.CurrentLoan |> Option.isNone |> Result.requireTrue "Book is already on loan"
             return { this with CurrentLoan = Some loanId }
         }
 
     member this.ReleaseLoan (loanId: LoanId) (dateTime: DateTime) =
         result {
-            let! currentLoan = this.CurrentLoan |> Result.ofOption "Book is not on loan"
-            do! currentLoan = loanId |> Result.ofBool "Book is not on the specified loan"
+            let! currentLoan = this.CurrentLoan |> Result.requireSome "Book is not on loan"
+            do! currentLoan = loanId |> Result.requireTrue "Book is not on the specified loan"
             return { this with CurrentLoan = None }
         }
 
     member this.ReturnFromLoan(dateTime: DateTime) =
         result {
-            do! this.CurrentLoan |> Option.isSome |> Result.ofBool "Book is not on loan"
+            do! this.CurrentLoan |> Option.isSome |> Result.requireTrue "Book is not on loan"
             return { this with CurrentLoan = None }
         }
 
@@ -484,7 +434,7 @@ and Book =
                 this.AdditionalCategories
                 |> List.contains mainCategory
                 |> not
-                |> Result.ofBool "Main category already in additional categories"
+                |> Result.requireTrue "Main category already in additional categories"
 
             return
                 { this with
@@ -497,12 +447,12 @@ and Book =
                 this.AdditionalCategories
                 |> List.contains category
                 |> not
-                |> Result.ofBool "Category already in additional categories"
+                |> Result.requireTrue "Category already in additional categories"
 
             do!
                 this.MainCategory
                 |> fun c -> c <> category
-                |> Result.ofBool "Category already in additional categories"
+                |> Result.requireTrue "Category already in additional categories"
 
             return
                 { this with
@@ -514,7 +464,7 @@ and Book =
             do!
                 this.AdditionalCategories
                 |> List.contains category
-                |> Result.ofBool "Category not in additional categories"
+                |> Result.requireTrue "Category not in additional categories"
 
             return
                 { this with
@@ -536,7 +486,7 @@ and Book =
 
     member this.UpdateIsbn (isbn: Isbn) (dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Book is sealed"
+            do! this.Sealed.IsSealed(dateTime) |> not |> Result.requireTrue "Book is sealed"
             return { this with Isbn = isbn }
         }
 
@@ -650,21 +600,4 @@ and Book =
             Consultable
         else
             NotAvailable
-
-    member this.Id = this.BookId.Value
-    static member StorageName = "_book"
-    static member Version = "_01"
-    member this.Serialize = (this, jsonOptions) |> JsonSerializer.Serialize
-
-    static member Deserialize(data: string) =
-        try
-            JsonSerializer.Deserialize<Book>(data, jsonOptions) |> Ok
-        with ex ->
-            try
-                let book001 = JsonSerializer.Deserialize<Book001>(data, jsonOptions)
-                Ok (book001.Upcast())
-            with ex2 ->
-                Error $"error deserializing {data}\n
-                    ex1: {ex.Message}
-                    ex2: {ex2.Message}"
                 

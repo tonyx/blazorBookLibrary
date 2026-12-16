@@ -980,7 +980,7 @@
                                             {
                                                 <tr>
                                                     <td>
-                                                        <a href="/book-edit/@loan.Book.Id" class="text-decoration-none fw-semibold text-primary font-monospace small text-truncate d-inline-block" style="max-width: 200px;" title="@loan.Book.Title.Value">
+                                                        <a href="/book-edit/@loan.Book.BookId.Value" class="text-decoration-none fw-semibold text-primary font-monospace small text-truncate d-inline-block" style="max-width: 200px;" title="@loan.Book.Title.Value">
                                                             @loan.Book.Title.Value
                                                         </a>
                                                     </td>
@@ -1092,7 +1092,7 @@
                                                                         }
                                                                     </div>
                                                                     <div>
-                                                                        <a href="/book-edit/@res.Book.Id" class="text-decoration-none fw-semibold text-primary font-monospace small text-truncate d-inline-block" style="max-width: 150px;" title="@res.Book.Title.Value" @onclick:stopPropagation>
+                                                                        <a href="/book-edit/@res.Book.BookId.Value" class="text-decoration-none fw-semibold text-primary font-monospace small text-truncate d-inline-block" style="max-width: 150px;" title="@res.Book.Title.Value" @onclick:stopPropagation>
                                                                             @res.Book.Title.Value
                                                                         </a>
                                                                     </div>
@@ -2797,7 +2797,7 @@
         if (libraryDetails == null || libraryDetails.PendingReservations == null) return false;
         
         var bookRes = libraryDetails.PendingReservations
-            .Where(r => r.Book.Id == res.Book.Id && r.Reservation.IsPending)
+            .Where(r => r.Book.BookId.Value == res.Book.BookId.Value && r.Reservation.IsPending)
             .OrderBy(r => r.Reservation.TimeSlot.Start)
             .FirstOrDefault();
             

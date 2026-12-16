@@ -59,8 +59,9 @@ type BookEvent =
     | ImageUrlRemoved of DateTime
     | AvailabilitySet of Availability * DateTime
 
-    interface Event<BookLibrary.Domain.Book> with
-        member this.Process (book: Book) : Result<Book, string> =
+    interface Event<BookAggregate> with
+        member this.Process (bookAggregate: BookAggregate) : Result<BookAggregate, string> =
+            let book = bookAggregate.Value
             match this with
             | NoOp -> Ok book
             | TitleUpdated (title, dateTime) ->
@@ -155,6 +156,7 @@ type BookEvent =
                 book.RemovePaper paperId
             | PaperDescriptionAndEmbeddingSet (paperId, description, embeddingId, _) ->
                 book.SetPaperDescriptionAndEmbedding (paperId, description, embeddingId)
+            |> Result.map BookAggregate
 
     static member Deserialize (x: string): Result<BookEvent, string> =
         try

@@ -27,13 +27,13 @@ module Security =
         | _ -> checkIsGlobalAdminOrTenantManager tenant context
 
     let checkCanManageTenant
-        (tenantViewerAsync: AggregateViewerAsync2<Tenant>)
+        (tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>)
         (context: UserContext)
         (targetTenantId: TenantId)
         (ct: CancellationToken) =
         taskResult {
             let! (_, tenant) = tenantViewerAsync (Some ct) targetTenantId.Value
-            return! checkIsGlobalAdminOrTenantManager tenant context
+            return! checkIsGlobalAdminOrTenantManager tenant.Value context
         }
 
     let getCurrentTenant (userViewerAsync: AggregateViewerAsync2<User>) (context: UserContext) (ct: CancellationToken) =

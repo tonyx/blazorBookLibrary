@@ -22,14 +22,14 @@ type ReviewService
     (
         eventStore: IEventStore<string>,
         messageSenders: MessageSenders,
-        reviewViewerAsync: AggregateViewerAsync2<Review>,
-        authorViewerAsync: AggregateViewerAsync2<Author>,
-        editorViewerAsync: AggregateViewerAsync2<Editor>,
-        bookViewerAsync: AggregateViewerAsync2<Book>,
-        reservationViewerAsync: AggregateViewerAsync2<Reservation>,
-        loanViewerAsync: AggregateViewerAsync2<Loan>,
+        reviewViewerAsync: AggregateViewerAsync2<ReviewAggregate>,
+        authorViewerAsync: AggregateViewerAsync2<AuthorAggregate>,
+        editorViewerAsync: AggregateViewerAsync2<EditorAggregate>,
+        bookViewerAsync: AggregateViewerAsync2<BookAggregate>,
+        reservationViewerAsync: AggregateViewerAsync2<ReservationAggregate>,
+        loanViewerAsync: AggregateViewerAsync2<LoanAggregate>,
         userViewerAsync: AggregateViewerAsync2<User>,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         userTenantResolverService: IUserTenantResolverService,
         scopeFactory: IServiceScopeFactory
     ) =
@@ -37,21 +37,21 @@ type ReviewService
     let checkIsGlobalAdminOrTenantManager (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
     let checkIsGlobalAdminOrTenantManagerOrPublicTenant (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManagerOrPublicTenant tenant context
         }
 
     let checkIsGlobalAdminOrTenantManagerOrSelf (context: UserContext) (ct: CancellationToken) (userId: UserId) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManagerOrSelf tenant context userId
         }
 
@@ -64,28 +64,28 @@ type ReviewService
         let messageSenders = MessageSenders.NoSender
 
         let commentViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Review, ReviewEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<ReviewAggregate, ReviewEvent, string> eventStore
 
         let authorViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Author, AuthorEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<AuthorAggregate, AuthorEvent, string> eventStore
 
         let editorViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Editor, EditorEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<EditorAggregate, EditorEvent, string> eventStore
 
         let bookViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Book, BookEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<BookAggregate, BookEvent, string> eventStore
 
         let reservationViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Reservation, ReservationEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<ReservationAggregate, ReservationEvent, string> eventStore
 
         let loanViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Loan, LoanEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<LoanAggregate, LoanEvent, string> eventStore
 
         let userViewerAsync =
             getAggregateStorageFreshStateViewerAsync<User, UserEvent, string> eventStore
 
         let tenantViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore
 
         ReviewService(
             eventStore,
@@ -123,7 +123,7 @@ type ReviewService
                 | UserContext.Authenticated (userId, _) -> Ok userId
                 | UserContext.Anonymous -> Error "no anonymous user allowed"
             do! checkIsGlobalAdminOrTenantManagerOrSelf context ct userId
-            let! comment = reviewViewerAsync (Some ct) commentId.Value |> TaskResult.map snd
+            let! comment = reviewViewerAsync (Some ct) commentId.Value |> TaskResult.map (fun (_, r) -> r.Value)
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
             do! comment.TenantId = tenantId |> Result.ofBool "Review tenant id not matching"
             return comment
@@ -137,8 +137,8 @@ type ReviewService
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             let! result =
-                StateView.getAllAggregateStatesAsync<Review, ReviewEvent, string> eventStore (Some ct)
-                |> TaskResult.map (fun x -> x |> List.map snd)
+                StateView.getAllAggregateStatesAsync<ReviewAggregate, ReviewEvent, string> eventStore (Some ct)
+                |> TaskResult.map (fun x -> x |> List.map (fun (_, r) -> r.Value))
 
             return result |> List.filter (fun review -> review.TenantId = tenantId)
         }
@@ -151,11 +151,11 @@ type ReviewService
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             let! result =
-                StateView.getAllFilteredAggregateStatesAsync<Review, ReviewEvent, string>
-                    (fun review -> review.ApprovalStatus = ApprovalStatus.Pending && review.TenantId = tenantId)
+                StateView.getAllFilteredAggregateStatesAsync<ReviewAggregate, ReviewEvent, string>
+                    (fun review -> review.Value.ApprovalStatus = ApprovalStatus.Pending && review.Value.TenantId = tenantId)
                     eventStore
                     (Some ct)
-                |> TaskResult.map (fun x -> x |> List.map snd)
+                |> TaskResult.map (fun x -> x |> List.map (fun (_, r) -> r.Value))
 
             return result
         }
@@ -165,7 +165,7 @@ type ReviewService
 
         taskResult {
             let! user = userViewerAsync (Some ct) comment.UserId.Value |> TaskResult.map snd
-            let! book = bookViewerAsync (Some ct) comment.BookId.Value |> TaskResult.map snd
+            let! book = bookViewerAsync (Some ct) comment.BookId.Value |> TaskResult.map (fun (_, b) -> b.Value)
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             do!
@@ -184,18 +184,18 @@ type ReviewService
             let! loans =
                 taskResult {
                     let! loans =
-                        StateView.getAllFilteredAggregateStatesAsync<Loan, LoanEvent, string>
+                        StateView.getAllFilteredAggregateStatesAsync<LoanAggregate, LoanEvent, string>
                             (fun loan ->
-                                match loan.Patron with
+                                match loan.Value.Patron with
                                 | RegisteredUser u ->
                                     u = comment.UserId
-                                    && loan.BookId = comment.BookId
-                                    && loan.TenantId = tenantId
-                                    && loan.LoanStatus.IsReturned
+                                    && loan.Value.BookId = comment.BookId
+                                    && loan.Value.TenantId = tenantId
+                                    && loan.Value.LoanStatus.IsReturned
                                 | Guest _ -> false)
                             eventStore
                             (Some ct)
-                        |> TaskResult.map (fun x -> x |> List.map snd)
+                        |> TaskResult.map (fun x -> x |> List.map (fun (_, l) -> l.Value))
 
                     return loans
                 }
@@ -204,15 +204,15 @@ type ReviewService
                 return! Error "User has not borrowed this book"
 
             else
-                let! result = runInitAsync<Review, ReviewEvent, string> eventStore messageSenders comment (Some ct)
+                let! result = runInitAsync<ReviewAggregate, ReviewEvent, string> eventStore messageSenders (ReviewAggregate comment) (Some ct)
 
                 let bookKey =
                     DetailsCacheKey.OfType typeof<RefreshableBookDetails> (book.BookId.Value)
 
-                DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| comment.Id |] bookKey
+                DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| comment.ReviewId.Value |] bookKey
 
-                let reviewKey = DetailsCacheKey.OfType typeof<RefreshableReviewDetails> (comment.Id)
-                DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| comment.Id |] reviewKey
+                let reviewKey = DetailsCacheKey.OfType typeof<RefreshableReviewDetails> (comment.ReviewId.Value)
+                DetailsCache.Instance.UpdateMultipleAggregateIdAssociation [| comment.ReviewId.Value |] reviewKey
 
                 return result
         }
@@ -224,7 +224,7 @@ type ReviewService
         let now = DateTime.UtcNow // todo: review and clarify the policies of dates "now"/"utc now"
 
         taskResult {
-            let! review = reviewViewerAsync (Some ct) commentId.Value |> TaskResult.map snd
+            let! review = reviewViewerAsync (Some ct) commentId.Value |> TaskResult.map (fun (_, r) -> r.Value)
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             do!
@@ -238,7 +238,7 @@ type ReviewService
                     userId = review.UserId |> Result.ofBool "You can only edit your own reviews"
 
             let! result =
-                CommandHandler.runAggregateCommandMdAsync<Review, ReviewEvent, string>
+                CommandHandler.runAggregateCommandMdAsync<ReviewAggregate, ReviewEvent, string>
                     commentId.Value
                     eventStore
                     messageSenders
@@ -262,7 +262,7 @@ type ReviewService
         let now = DateTime.UtcNow // todo: review and clarify the policies of dates "now"/"utc now"
 
         taskResult {
-            let! review = reviewViewerAsync (Some ct) commentId.Value |> TaskResult.map snd
+            let! review = reviewViewerAsync (Some ct) commentId.Value |> TaskResult.map (fun (_, r) -> r.Value)
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             do!
@@ -272,7 +272,7 @@ type ReviewService
             do! checkIsGlobalAdminOrTenantManager context ct
 
             let! result =
-                CommandHandler.runAggregateCommandMdAsync<Review, ReviewEvent, string>
+                CommandHandler.runAggregateCommandMdAsync<ReviewAggregate, ReviewEvent, string>
                     commentId.Value
                     eventStore
                     messageSenders
@@ -293,7 +293,7 @@ type ReviewService
         let now = DateTime.UtcNow // todo: review and clarify the policies of dates "now"/"utc now"
 
         taskResult {
-            let! review = reviewViewerAsync (Some ct) commentId.Value |> TaskResult.map snd
+            let! review = reviewViewerAsync (Some ct) commentId.Value |> TaskResult.map (fun (_, r) -> r.Value)
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             do!
@@ -303,7 +303,7 @@ type ReviewService
             do! checkIsGlobalAdminOrTenantManager context ct
 
             let! result =
-                CommandHandler.runAggregateCommandMdAsync<Review, ReviewEvent, string>
+                CommandHandler.runAggregateCommandMdAsync<ReviewAggregate, ReviewEvent, string>
                     commentId.Value
                     eventStore
                     messageSenders
@@ -319,7 +319,7 @@ type ReviewService
         let now = DateTime.UtcNow // todo: review and clarify the policies of dates "now"/"utc now"
 
         taskResult {
-            let! review = reviewViewerAsync (Some ct) commentId.Value |> TaskResult.map snd
+            let! review = reviewViewerAsync (Some ct) commentId.Value |> TaskResult.map (fun (_, r) -> r.Value)
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             do!
@@ -333,7 +333,7 @@ type ReviewService
                     userId = review.UserId |> Result.ofBool "You can only edit your own reviews"
 
             let! result =
-                CommandHandler.runAggregateCommandMdAsync<Review, ReviewEvent, string>
+                CommandHandler.runAggregateCommandMdAsync<ReviewAggregate, ReviewEvent, string>
                     commentId.Value
                     eventStore
                     messageSenders
@@ -349,7 +349,7 @@ type ReviewService
         let now = DateTime.UtcNow // todo: review and clarify the policies of dates "now"/"utc now"
 
         taskResult {
-            let! review = reviewViewerAsync (Some ct) commentId.Value |> TaskResult.map snd
+            let! review = reviewViewerAsync (Some ct) commentId.Value |> TaskResult.map (fun (_, r) -> r.Value)
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             do!
@@ -363,7 +363,7 @@ type ReviewService
                     userId = review.UserId |> Result.ofBool "You can only edit your own reviews"
 
             let! result =
-                CommandHandler.runAggregateCommandMdAsync<Review, ReviewEvent, string>
+                CommandHandler.runAggregateCommandMdAsync<ReviewAggregate, ReviewEvent, string>
                     commentId.Value
                     eventStore
                     messageSenders
@@ -399,7 +399,7 @@ type ReviewService
         let ct = ct |> Option.defaultValue CancellationToken.None
 
         taskResult {
-            let! book = bookViewerAsync (Some ct) bookId.Value |> TaskResult.map snd
+            let! book = bookViewerAsync (Some ct) bookId.Value |> TaskResult.map (fun (_, b) -> b.Value)
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             do!
@@ -409,11 +409,11 @@ type ReviewService
             do! checkIsGlobalAdminOrTenantManagerOrPublicTenant context ct
 
             let! reviews =
-                StateView.getAllFilteredAggregateStatesAsync<Review, ReviewEvent, string>
-                    (fun review -> review.BookId = bookId && review.TenantId = tenantId)
+                StateView.getAllFilteredAggregateStatesAsync<ReviewAggregate, ReviewEvent, string>
+                    (fun review -> review.Value.BookId = bookId && review.Value.TenantId = tenantId)
                     eventStore
                     (Some ct)
-                |> TaskResult.map (fun x -> x |> List.map snd)
+                |> TaskResult.map (fun x -> x |> List.map (fun (_, r) -> r.Value))
 
             let! users =
                 reviews
@@ -429,7 +429,7 @@ type ReviewService
         let ct = ct |> Option.defaultValue CancellationToken.None
 
         taskResult {
-            let! book = bookViewerAsync (Some ct) bookId.Value |> TaskResult.map snd
+            let! book = bookViewerAsync (Some ct) bookId.Value |> TaskResult.map (fun (_, b) -> b.Value)
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             do!
@@ -441,15 +441,15 @@ type ReviewService
             // do! checkIsGlobalAdminOrTenantManagerOrSelf 
 
             let! reviews =
-                StateView.getAllFilteredAggregateStatesAsync<Review, ReviewEvent, string>
+                StateView.getAllFilteredAggregateStatesAsync<ReviewAggregate, ReviewEvent, string>
                     (fun review ->
-                        review.BookId = bookId
-                        && review.ApprovalStatus.IsApproved
-                        && not review.Hidden
-                        && review.TenantId = tenantId)
+                        review.Value.BookId = bookId
+                        && review.Value.ApprovalStatus.IsApproved
+                        && not review.Value.Hidden
+                        && review.Value.TenantId = tenantId)
                     eventStore
                     (Some ct)
-                |> TaskResult.map (fun x -> x |> List.map snd)
+                |> TaskResult.map (fun x -> x |> List.map (fun (_, r) -> r.Value))
 
             let! users =
                 reviews
@@ -470,18 +470,18 @@ type ReviewService
             // do! checkIsGlobalAdminOrTenantManagerOrSelf context ct user.UserId
 
             let! reviewsWithId =
-                StateView.getAllFilteredAggregateStatesAsync<Review, ReviewEvent, string>
-                    (fun review -> review.UserId = userId && review.TenantId = tenantId)
+                StateView.getAllFilteredAggregateStatesAsync<ReviewAggregate, ReviewEvent, string>
+                    (fun review -> review.Value.UserId = userId && review.Value.TenantId = tenantId)
                     eventStore
                     (Some ct)
 
-            let reviews = reviewsWithId |> List.ofSeq |> List.map snd
+            let reviews = reviewsWithId |> List.ofSeq |> List.map (fun (_, r) -> r.Value)
 
             let! booksInvolved =
                 reviews
                 |> List.traverseTaskResultM (fun review ->
                     bookViewerAsync (Some ct) review.BookId.Value
-                    |> TaskResult.map (fun x -> x |> snd))
+                    |> TaskResult.map (fun x -> (x |> snd).Value))
 
             let result = List.zip booksInvolved reviews
             return result

@@ -128,10 +128,10 @@ type TextEmbeddingService
         eventStore: IEventStore<string>,
         messageSenders: MessageSenders,
         httpClient: HttpClient,
-        reviewViewerAsync: AggregateViewerAsync2<Review>,
-        bookViewerAsync: AggregateViewerAsync2<Book>,
+        reviewViewerAsync: AggregateViewerAsync2<ReviewAggregate>,
+        bookViewerAsync: AggregateViewerAsync2<BookAggregate>,
         detailsService: IDetailsService,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         apiKey: string,
         userTenantResolverService: IUserTenantResolverService,
         ?model: string
@@ -145,7 +145,7 @@ type TextEmbeddingService
                 return ()
             else
                 let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-                let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+                let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
                 return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
@@ -161,13 +161,13 @@ type TextEmbeddingService
         let messageSenders = MessageSenders.NoSender
 
         let reviewViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Review, ReviewEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<ReviewAggregate, ReviewEvent, string> eventStore
 
         let bookViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Book, BookEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<BookAggregate, BookEvent, string> eventStore
 
         let tenantViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore
 
         TextEmbeddingService(
             eventStore,

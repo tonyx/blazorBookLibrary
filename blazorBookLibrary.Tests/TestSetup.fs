@@ -120,32 +120,32 @@ let getMailBodyRetriever () =
     scope.ServiceProvider.GetRequiredService<IMailBodyRetriever>()
 
 let bookViewerAsync =
-    getAggregateStorageFreshStateViewerAsync<Book, BookEvent, string> pgEventStore
+    getAggregateStorageFreshStateViewerAsync<BookAggregate, BookEvent, string> pgEventStore
 
 let authorViewerAsync =
-    getAggregateStorageFreshStateViewerAsync<Author, AuthorEvent, string> pgEventStore
+    getAggregateStorageFreshStateViewerAsync<AuthorAggregate, AuthorEvent, string> pgEventStore
 
 let editorViewerAsync =
-    getAggregateStorageFreshStateViewerAsync<Editor, EditorEvent, string> pgEventStore
+    getAggregateStorageFreshStateViewerAsync<EditorAggregate, EditorEvent, string> pgEventStore
 
 let reservationViewerAsync =
-    getAggregateStorageFreshStateViewerAsync<Reservation, ReservationEvent, string> pgEventStore
+    getAggregateStorageFreshStateViewerAsync<ReservationAggregate, ReservationEvent, string> pgEventStore
 
 let loanViewerAsync =
-    getAggregateStorageFreshStateViewerAsync<Loan, LoanEvent, string> pgEventStore
+    getAggregateStorageFreshStateViewerAsync<LoanAggregate, LoanEvent, string> pgEventStore
 
 let userViewerAsync =
     getAggregateStorageFreshStateViewerAsync<User, UserEvent, string> pgEventStore
 
 let reviewViewerAsync =
-    getAggregateStorageFreshStateViewerAsync<Review, ReviewEvent, string> pgEventStore
+    getAggregateStorageFreshStateViewerAsync<ReviewAggregate, ReviewEvent, string> pgEventStore
 
 let distributionPointViewerAsync =
-    getAggregateStorageFreshStateViewerAsync<DistributionPoint, DistributionPointEvent, string> pgEventStore
+    getAggregateStorageFreshStateViewerAsync<DistributionPointAggregate, DistributionPointEvent, string> pgEventStore
 
 
 let tenantViewerAsync =
-    getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> pgEventStore
+    getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> pgEventStore
 
 let adminId = UserId(System.Guid.Parse("787b784e-42d8-416b-9d57-f1e62f857f47"))
 let adminContext = UserContext.Authenticated(adminId, [ Role.Admin ])
@@ -431,20 +431,20 @@ let truncateVectorDb () =
     cmd.ExecuteNonQuery() |> ignore
 
 let setUp () =
-    pgEventStore.Reset Book.Version Book.StorageName
-    pgEventStore.ResetAggregateStream Book.Version Book.StorageName
-    pgEventStore.Reset Author.Version Author.StorageName
-    pgEventStore.ResetAggregateStream Author.Version Author.StorageName
-    pgEventStore.Reset Editor.Version Editor.StorageName
-    pgEventStore.ResetAggregateStream Editor.Version Editor.StorageName
-    pgEventStore.Reset Reservation.Version Reservation.StorageName
-    pgEventStore.ResetAggregateStream Reservation.Version Reservation.StorageName
-    pgEventStore.Reset Loan.Version Loan.StorageName
-    pgEventStore.ResetAggregateStream Loan.Version Loan.StorageName
+    pgEventStore.Reset BookAggregate.Version BookAggregate.StorageName
+    pgEventStore.ResetAggregateStream BookAggregate.Version BookAggregate.StorageName
+    pgEventStore.Reset AuthorAggregate.Version AuthorAggregate.StorageName
+    pgEventStore.ResetAggregateStream AuthorAggregate.Version AuthorAggregate.StorageName
+    pgEventStore.Reset EditorAggregate.Version EditorAggregate.StorageName
+    pgEventStore.ResetAggregateStream EditorAggregate.Version EditorAggregate.StorageName
+    pgEventStore.Reset ReservationAggregate.Version ReservationAggregate.StorageName
+    pgEventStore.ResetAggregateStream ReservationAggregate.Version ReservationAggregate.StorageName
+    pgEventStore.Reset LoanAggregate.Version LoanAggregate.StorageName
+    pgEventStore.ResetAggregateStream LoanAggregate.Version LoanAggregate.StorageName
     pgEventStore.Reset User.Version User.StorageName
     pgEventStore.ResetAggregateStream User.Version User.StorageName
-    pgEventStore.Reset Tenant.Version Tenant.StorageName
-    pgEventStore.ResetAggregateStream Tenant.Version Tenant.StorageName
+    pgEventStore.Reset TenantAggregate.Version TenantAggregate.StorageName
+    pgEventStore.ResetAggregateStream TenantAggregate.Version TenantAggregate.StorageName
 
     AggregateCache3.Instance.Clear()
     DetailsCache.Instance.Clear()

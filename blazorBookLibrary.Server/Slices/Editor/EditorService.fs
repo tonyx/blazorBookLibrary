@@ -22,8 +22,8 @@ type EditorService
     (
         eventStore: IEventStore<string>,
         messageSenders: MessageSenders,
-        editorViewerAsync: AggregateViewerAsync2<Editor>,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        editorViewerAsync: AggregateViewerAsync2<EditorAggregate>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         userTenantResolverService: IUserTenantResolverService,
         secretsReader: SecretsReader
     ) =
@@ -31,7 +31,7 @@ type EditorService
     let checkIsGlobalAdminOrTenantManager (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
@@ -44,8 +44,8 @@ type EditorService
         EditorService(
             eventStore,
             MessageSenders.NoSender,
-            getAggregateStorageFreshStateViewerAsync<Editor, EditorEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<EditorAggregate, EditorEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore,
             userTenantResolverService,
             secretsReader
         )
@@ -65,7 +65,7 @@ type EditorService
             do! tenantId = editor.TenantId |> Result.ofBool "Tenant ids not matching"
             do! checkIsGlobalAdminOrTenantManager context ct
 
-            do! runInitAsync<Editor, EditorEvent, string> eventStore messageSenders editor (Some ct)
+            do! runInitAsync<EditorAggregate, EditorEvent, string> eventStore messageSenders (EditorAggregate editor) (Some ct)
             return editor
         }
 
@@ -73,7 +73,8 @@ type EditorService
         let ct = defaultArg ct CancellationToken.None
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! (_, editor) = editorViewerAsync (Some ct) id.Value
+            let! (_, editorAgg) = editorViewerAsync (Some ct) id.Value
+            let editor = editorAgg.Value
             do! editor.TenantId = tenantId |> Result.ofBool "Tenant ids not matching"
             return editor
         }
@@ -86,7 +87,7 @@ type EditorService
 
             let cmd = EditorCommand.UpdateName(newName, DateTime.UtcNow)
             let! _ =
-                runAggregateCommandMdAsync<Editor, EditorEvent, string>
+                runAggregateCommandMdAsync<EditorAggregate, EditorEvent, string>
                     editorId.Value
                     eventStore
                     messageSenders
@@ -102,11 +103,11 @@ type EditorService
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
             let! allEditors =
-                StateView.getAllFilteredAggregateStatesAsync<Editor, EditorEvent, string>
-                    (fun editor -> editor.TenantId = tenantId)
+                StateView.getAllFilteredAggregateStatesAsync<EditorAggregate, EditorEvent, string>
+                    (fun editor -> editor.Value.TenantId = tenantId)
                     eventStore
                     (Some ct)
-            return allEditors |> List.ofSeq |> List.map snd
+            return allEditors |> List.ofSeq |> List.map (fun (_, e) -> e.Value)
         }
 
     interface IEditorService with

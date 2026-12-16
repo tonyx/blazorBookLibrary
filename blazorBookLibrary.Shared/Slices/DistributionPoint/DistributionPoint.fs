@@ -1,6 +1,5 @@
 namespace BookLibrary.Domain
 
-open System.Text.Json
 open BookLibrary.Shared.Commons
 
 type DistributionPoint =
@@ -43,15 +42,3 @@ type DistributionPoint =
     member this.Rename(name: NonEmptyName) = { this with Name = name } |> Ok
 
     member this.UpdateInfo(info: Info) = { this with Info = info } |> Ok
-
-
-    member this.Id = this.DistributionPointId.Value
-    static member StorageName = "_DistributionPoint"
-    static member Version = "_01"
-    member this.Serialize = (this, jsonOptions) |> JsonSerializer.Serialize
-
-    static member Deserialize(data: string) =
-        try
-            (data, jsonOptions) |> JsonSerializer.Deserialize<DistributionPoint> |> Ok
-        with ex ->
-            sprintf "Failed to deserialize distribution point: %s" ex.Message |> Error

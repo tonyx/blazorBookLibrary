@@ -31,16 +31,16 @@ type UserService
     (
         eventStore: IEventStore<string>,
         messageSenders: MessageSenders,
-        bookViewerAsync: AggregateViewerAsync2<Book>,
-        authorViewerAsync: AggregateViewerAsync2<Author>,
-        editorViewerAsync: AggregateViewerAsync2<Editor>,
-        reservationViewerAsync: AggregateViewerAsync2<Reservation>,
-        loanViewerAsync: AggregateViewerAsync2<Loan>,
+        bookViewerAsync: AggregateViewerAsync2<BookAggregate>,
+        authorViewerAsync: AggregateViewerAsync2<AuthorAggregate>,
+        editorViewerAsync: AggregateViewerAsync2<EditorAggregate>,
+        reservationViewerAsync: AggregateViewerAsync2<ReservationAggregate>,
+        loanViewerAsync: AggregateViewerAsync2<LoanAggregate>,
         userViewerAsync: AggregateViewerAsync2<User>,
-        reviewsViewerAsync: AggregateViewerAsync2<Review>,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        reviewsViewerAsync: AggregateViewerAsync2<ReviewAggregate>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         userTenantResolverService: IUserTenantResolverService,
-        distributionPointViewerAsync: AggregateViewerAsync2<DistributionPoint>,
+        distributionPointViewerAsync: AggregateViewerAsync2<DistributionPointAggregate>,
         reviewService: IReviewService,
         scopeFactory: IServiceScopeFactory,
         logger: ILogger<UserService>
@@ -49,21 +49,21 @@ type UserService
         taskResult {
 
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
     let checkIsGlobalAdminOrTenantManagerOrSelf (context: UserContext) (ct: CancellationToken) (userId: UserId) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManagerOrSelf tenant context userId
         }
 
     let checkIsGlobalAdminOrTenantManagerOrPublicTenant (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManagerOrPublicTenant tenant context
         }
 
@@ -74,48 +74,48 @@ type UserService
                 let! user = userViewerAsync (Some ct) id.Value |> TaskResult.map snd
                 let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
                 let! futurereservations =
-                    StateView.getAllFilteredAggregateStatesAsync<Reservation, ReservationEvent, string>
+                    StateView.getAllFilteredAggregateStatesAsync<ReservationAggregate, ReservationEvent, string>
                         (fun r ->
-                            match r.Patron with
-                            | RegisteredUser u -> u = id && r.TenantId = tenantId && r.IsPending
+                            match r.Value.Patron with
+                            | RegisteredUser u -> u = id && r.Value.TenantId = tenantId && r.Value.IsPending
                             | Guest _ -> false)
                         eventStore
                         (Some ct)
-                    |> TaskResult.map (List.ofSeq >> List.map snd)
+                    |> TaskResult.map (List.ofSeq >> List.map (fun (_, r) -> r.Value))
                 let! currentLoans =
-                    StateView.getAllFilteredAggregateStatesAsync<Loan, LoanEvent, string>
+                    StateView.getAllFilteredAggregateStatesAsync<LoanAggregate, LoanEvent, string>
                         (fun l ->
-                            match l.Patron with
-                            | RegisteredUser u -> u = id && l.TenantId = tenantId && l.InProgress
+                            match l.Value.Patron with
+                            | RegisteredUser u -> u = id && l.Value.TenantId = tenantId && l.Value.InProgress
                             | Guest _ -> false)
                         eventStore
                         (Some ct)
-                    |> TaskResult.map (List.ofSeq >> List.map snd)
-                let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+                    |> TaskResult.map (List.ofSeq >> List.map (fun (_, l) -> l.Value))
+                let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
 
                 let! reservedBooks =
                     futurereservations
                     |> List.traverseTaskResultM (fun reservation ->
-                        bookViewerAsync (Some ct) reservation.BookId.Value |> TaskResult.map snd)
+                        bookViewerAsync (Some ct) reservation.BookId.Value |> TaskResult.map (fun (_, b) -> b.Value))
                 let reservationsAndBooks = List.zip futurereservations reservedBooks
 
                 let! loansedBooks =
                     currentLoans
                     |> List.traverseTaskResultM (fun loan ->
-                        bookViewerAsync (Some ct) loan.BookId.Value |> TaskResult.map snd)
+                        bookViewerAsync (Some ct) loan.BookId.Value |> TaskResult.map (fun (_, b) -> b.Value))
 
                 let loansAndBooks = List.zip currentLoans loansedBooks
                 let! booksAndReviews = reviewService.GetReviewsOfUserAsync(context, id, ct)
-                let! currentTenant = tenantViewerAsync (Some ct) tenantId.Value |> TaskResult.map snd
+                let! currentTenant = tenantViewerAsync (Some ct) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
 
                 let! distributionPoints =
-                    StateView.getAllFilteredAggregateStatesAsync<DistributionPoint, DistributionPointEvent, string>
-                        (fun (dp: DistributionPoint) ->
-                            dp.ReferenceUsers |> List.exists (fun (userId: UserId) -> userId = id)
-                            && dp.TenantId = tenantId)
+                    StateView.getAllFilteredAggregateStatesAsync<DistributionPointAggregate, DistributionPointEvent, string>
+                        (fun (dp: DistributionPointAggregate) ->
+                            dp.Value.ReferenceUsers |> List.exists (fun (userId: UserId) -> userId = id)
+                            && dp.Value.TenantId = tenantId)
                         eventStore
                         (Some ct)
-                    |> TaskResult.map (List.ofSeq >> List.map snd)
+                    |> TaskResult.map (List.ofSeq >> List.map (fun (_, dp) -> dp.Value))
                 return
                     { User = user
                       AppUser = user.AppUserInfo
@@ -434,14 +434,14 @@ type UserService
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
             let! distributionPoints =
-                StateView.getAllFilteredAggregateStatesAsync<DistributionPoint, DistributionPointEvent, string>
-                    (fun (dp: DistributionPoint) ->
-                        dp.ReferenceUsers |> List.exists (fun (id: UserId) -> id = userId)
-                        && dp.TenantId = tenantId)
+                StateView.getAllFilteredAggregateStatesAsync<DistributionPointAggregate, DistributionPointEvent, string>
+                    (fun (dp: DistributionPointAggregate) ->
+                        dp.Value.ReferenceUsers |> List.exists (fun (id: UserId) -> id = userId)
+                        && dp.Value.TenantId = tenantId)
                     eventStore
                     (ct |> Some)
 
-            return distributionPoints |> List.map snd
+            return distributionPoints |> List.map (fun (_, dp) -> dp.Value)
         }
 
     new
@@ -455,16 +455,16 @@ type UserService
         UserService(
             eventStore,
             MessageSenders.NoSender,
-            getAggregateStorageFreshStateViewerAsync<Book, BookEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Author, AuthorEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Editor, EditorEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Reservation, ReservationEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Loan, LoanEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<BookAggregate, BookEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<AuthorAggregate, AuthorEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<EditorAggregate, EditorEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<ReservationAggregate, ReservationEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<LoanAggregate, LoanEvent, string> eventStore,
             getAggregateStorageFreshStateViewerAsync<User, UserEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Review, ReviewEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<ReviewAggregate, ReviewEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore,
             userTenantResolverService,
-            getAggregateStorageFreshStateViewerAsync<DistributionPoint, DistributionPointEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<DistributionPointAggregate, DistributionPointEvent, string> eventStore,
             reviewService,
             scopeFactory,
             logger
@@ -475,7 +475,7 @@ type UserService
         =
         taskResult {
             let ct = defaultArg ct CancellationToken.None
-            let! tenant = tenantViewerAsync (Some ct) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (Some ct) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
 
             let! (eventId, user) =
                 getAggregateStorageFreshStateViewerAsync<User, UserEvent, string> eventStore (Some ct) userId.Value

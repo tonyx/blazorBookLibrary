@@ -24,12 +24,12 @@ type AuthorService
     (
         eventStore: IEventStore<string>,
         messageSenders: MessageSenders,
-        bookViewerAsync: AggregateViewerAsync2<Book>,
-        authorViewerAsync: AggregateViewerAsync2<Author>,
-        editorViewerAsync: AggregateViewerAsync2<Editor>,
-        reservationViewerAsync: AggregateViewerAsync2<Reservation>,
-        loanViewerAsync: AggregateViewerAsync2<Loan>,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        bookViewerAsync: AggregateViewerAsync2<BookAggregate>,
+        authorViewerAsync: AggregateViewerAsync2<AuthorAggregate>,
+        editorViewerAsync: AggregateViewerAsync2<EditorAggregate>,
+        reservationViewerAsync: AggregateViewerAsync2<ReservationAggregate>,
+        loanViewerAsync: AggregateViewerAsync2<LoanAggregate>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         userTenantResolverService: IUserTenantResolverService,
         secretsReader: SecretsReader
     ) =
@@ -37,7 +37,7 @@ type AuthorService
     let checkIsGlobalAdminOrTenantManager (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
@@ -46,14 +46,14 @@ type AuthorService
     let checkIsGlobalAdminOrTenantManagerOrPublicTenant (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManagerOrPublicTenant tenant context
         }
 
     let checkIsGlobalAdminOrTenantManagerOrSelf (context: UserContext) (ct: CancellationToken) (userId: UserId) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManagerOrSelf tenant context userId
         }
 
@@ -63,7 +63,7 @@ type AuthorService
         taskResult {
             do! checkCanManageTenant context author.TenantId ct
 
-            return! runInitAsync<Author, AuthorEvent, string> eventStore messageSenders author (Some ct)
+            return! runInitAsync<AuthorAggregate, AuthorEvent, string> eventStore messageSenders (AuthorAggregate author) (Some ct)
         }
 
     member this.AddAuthorsAsync(context: UserContext, authors: list<Author>, ?ct: CancellationToken) =
@@ -74,15 +74,15 @@ type AuthorService
                 do! checkCanManageTenant context a.TenantId ct
 
             return!
-                runMultipleInitAsync<Author, AuthorEvent, string>
+                runMultipleInitAsync<AuthorAggregate, AuthorEvent, string>
                     eventStore
                     messageSenders
-                    (authors |> Array.ofList)
+                    (authors |> List.map AuthorAggregate |> Array.ofList)
                     (Some ct)
         }
 
     member this.GetAuthorAsync(context: UserContext, authorId: AuthorId, ?ct: CancellationToken) =
-        taskResult { return! authorViewerAsync ct authorId.Value |> TaskResult.map snd }
+        taskResult { return! authorViewerAsync ct authorId.Value |> TaskResult.map (fun (_, a) -> a.Value) }
 
     member private this.GetRefreshableAuthorDetailsAsync(context: UserContext, id: AuthorId, ?ct: CancellationToken) =
         let detailsBuilder =
@@ -92,15 +92,15 @@ type AuthorService
                         taskResult {
                             let ct = defaultArg ct CancellationToken.None
                             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-                            let! author = authorViewerAsync (Some ct) id.Value |> TaskResult.map snd
+                            let! author = authorViewerAsync (Some ct) id.Value |> TaskResult.map (fun (_, a) -> a.Value)
 
                             let! booksWithId =
-                                StateView.getAllFilteredAggregateStatesAsync<Book, BookEvent, string>
-                                    (fun book -> book.TenantId = tenantId && (book.Authors |> List.contains id))
+                                StateView.getAllFilteredAggregateStatesAsync<BookAggregate, BookEvent, string>
+                                    (fun book -> book.Value.TenantId = tenantId && (book.Value.Authors |> List.contains id))
                                     eventStore
                                     (Some ct)
 
-                            let books = booksWithId |> List.ofSeq |> List.map snd
+                            let books = booksWithId |> List.ofSeq |> List.map (fun (_, b) -> b.Value)
                             do! author.TenantId = tenantId |> Result.ofBool "Tenant ids not matching"
                             return { Author = author; Books = books }
                         }
@@ -130,13 +130,13 @@ type AuthorService
             let ct = defaultArg ct CancellationToken.None
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
-            let filter (book: Book) =
-                book.TenantId = tenantId && (book.Authors |> List.contains authorId)
+            let filter (book: BookAggregate) =
+                book.Value.TenantId = tenantId && (book.Value.Authors |> List.contains authorId)
 
             let! booksWithId =
-                StateView.getAllFilteredAggregateStatesAsync<Book, BookEvent, string> filter eventStore (Some ct)
+                StateView.getAllFilteredAggregateStatesAsync<BookAggregate, BookEvent, string> filter eventStore (Some ct)
 
-            return booksWithId |> List.ofSeq |> List.map snd
+            return booksWithId |> List.ofSeq |> List.map (fun (_, b) -> b.Value)
         }
 
     member this.GetAuthorsAsync(context: UserContext, ids: List<AuthorId>, ?ct: CancellationToken) =
@@ -164,7 +164,7 @@ type AuthorService
             let reamecommand = AuthorCommand.Rename(newName, DateTime.UtcNow)
 
             let result =
-                runAggregateCommandMdAsync<Author, AuthorEvent, string>
+                runAggregateCommandMdAsync<AuthorAggregate, AuthorEvent, string>
                     authorId.Value
                     eventStore
                     messageSenders
@@ -184,7 +184,7 @@ type AuthorService
             let updateIsniCommand = AuthorCommand.UpdateIsni(isni, DateTime.UtcNow)
 
             let result =
-                runAggregateCommandMdAsync<Author, AuthorEvent, string>
+                runAggregateCommandMdAsync<AuthorAggregate, AuthorEvent, string>
                     authorId.Value
                     eventStore
                     messageSenders
@@ -204,7 +204,7 @@ type AuthorService
             let updateBioCommand = AuthorCommand.UpdateBio(bio, DateTime.UtcNow)
 
             let result =
-                runAggregateCommandMdAsync<Author, AuthorEvent, string>
+                runAggregateCommandMdAsync<AuthorAggregate, AuthorEvent, string>
                     authorId.Value
                     eventStore
                     messageSenders
@@ -228,7 +228,7 @@ type AuthorService
                 AuthorCommand.UpdateWikipediaUri(wikipediaUri, DateTime.UtcNow)
 
             let result =
-                runAggregateCommandMdAsync<Author, AuthorEvent, string>
+                runAggregateCommandMdAsync<AuthorAggregate, AuthorEvent, string>
                     authorId.Value
                     eventStore
                     messageSenders
@@ -250,7 +250,7 @@ type AuthorService
                 AuthorCommand.RemoveWikipediaUri(DateTime.UtcNow)
 
             let result =
-                runAggregateCommandMdAsync<Author, AuthorEvent, string>
+                runAggregateCommandMdAsync<AuthorAggregate, AuthorEvent, string>
                     authorId.Value
                     eventStore
                     messageSenders
@@ -270,7 +270,7 @@ type AuthorService
             let updateImageUrlCommand = AuthorCommand.UpdateImageUrl(imageUrl, DateTime.UtcNow)
 
             let result =
-                runAggregateCommandMdAsync<Author, AuthorEvent, string>
+                runAggregateCommandMdAsync<AuthorAggregate, AuthorEvent, string>
                     authorId.Value
                     eventStore
                     messageSenders
@@ -290,7 +290,7 @@ type AuthorService
             let removeImageUrlCommand = AuthorCommand.RemoveImageUrl(DateTime.UtcNow)
 
             let result =
-                runAggregateCommandMdAsync<Author, AuthorEvent, string>
+                runAggregateCommandMdAsync<AuthorAggregate, AuthorEvent, string>
                     authorId.Value
                     eventStore
                     messageSenders
@@ -310,7 +310,7 @@ type AuthorService
             let sealCommand = AuthorCommand.Seal(DateTime.UtcNow)
 
             let result =
-                runAggregateCommandMdAsync<Author, AuthorEvent, string>
+                runAggregateCommandMdAsync<AuthorAggregate, AuthorEvent, string>
                     authorId.Value
                     eventStore
                     messageSenders
@@ -330,7 +330,7 @@ type AuthorService
             let unsealCommand = AuthorCommand.Unseal(DateTime.UtcNow)
 
             let result =
-                runAggregateCommandMdAsync<Author, AuthorEvent, string>
+                runAggregateCommandMdAsync<AuthorAggregate, AuthorEvent, string>
                     authorId.Value
                     eventStore
                     messageSenders
@@ -352,7 +352,7 @@ type AuthorService
             do! books.IsEmpty |> Result.ofBool "Cannot remove an author that has books"
 
             return!
-                runDeleteAsync<Author, AuthorEvent, string>
+                runDeleteAsync<AuthorAggregate, AuthorEvent, string>
                     eventStore
                     messageSenders
                     authorId.Value
@@ -365,12 +365,12 @@ type AuthorService
 
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! authorsWithId = getAllAggregateStatesAsync<Author, AuthorEvent, string> eventStore (Some ct)
+            let! authorsWithId = getAllAggregateStatesAsync<AuthorAggregate, AuthorEvent, string> eventStore (Some ct)
 
             return
                 authorsWithId
                 |> List.ofSeq
-                |> List.map snd
+                |> List.map (fun (_, a) -> a.Value)
                 |> List.filter (fun a -> tenantId = a.TenantId)
         }
 
@@ -381,12 +381,12 @@ type AuthorService
             do! checkIsGlobalAdminOrTenantManager context ct
 
             let! authorsWithId =
-                getAllFilteredAggregateStatesAsync<Author, AuthorEvent, string>
-                    (fun a -> a.TenantId = tenantId)
+                getAllFilteredAggregateStatesAsync<AuthorAggregate, AuthorEvent, string>
+                    (fun a -> a.Value.TenantId = tenantId)
                     eventStore
                     (Some ct)
 
-            return authorsWithId |> List.ofSeq |> List.map snd
+            return authorsWithId |> List.ofSeq |> List.map (fun (_, a) -> a.Value)
         }
 
 
@@ -396,17 +396,18 @@ type AuthorService
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
-            let filter (author: Author) =
+            let filter (authorAgg: AuthorAggregate) =
+                let author = authorAgg.Value
                 tenantId = author.TenantId
                 && author.Name.Value.Contains(name.Value, StringComparison.OrdinalIgnoreCase)
 
             let! authorsWithId =
-                getAllFilteredAggregateStatesAsync<Author, AuthorEvent, string> filter eventStore (Some ct)
+                getAllFilteredAggregateStatesAsync<AuthorAggregate, AuthorEvent, string> filter eventStore (Some ct)
 
             return
                 authorsWithId
                 |> List.ofSeq
-                |> List.map snd
+                |> List.map (fun (_, a) -> a.Value)
                 |> List.filter (fun a -> tenantId = a.TenantId)
         }
 
@@ -428,17 +429,18 @@ type AuthorService
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
-            let filter (author: Author) =
+            let filter (authorAgg: AuthorAggregate) =
+                let author = authorAgg.Value
                 tenantId = author.TenantId
                 && author.Isni.Value.Contains(isni.Value, StringComparison.OrdinalIgnoreCase)
 
             let! authorsWithId =
-                getAllFilteredAggregateStatesAsync<Author, AuthorEvent, string> filter eventStore (Some ct)
+                getAllFilteredAggregateStatesAsync<AuthorAggregate, AuthorEvent, string> filter eventStore (Some ct)
 
             return
                 authorsWithId
                 |> List.ofSeq
-                |> List.map snd
+                |> List.map (fun (_, a) -> a.Value)
                 |> List.filter (fun a -> tenantId = a.TenantId)
         }
 
@@ -450,18 +452,19 @@ type AuthorService
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
 
-            let filter (author: Author) =
+            let filter (authorAgg: AuthorAggregate) =
+                let author = authorAgg.Value
                 tenantId = author.TenantId
                 && (author.Isni.Value.Contains(isni.Value, StringComparison.OrdinalIgnoreCase)
                     || author.Name.Value.Contains(name.Value, StringComparison.OrdinalIgnoreCase))
 
             let! authorsWithId =
-                getAllFilteredAggregateStatesAsync<Author, AuthorEvent, string> filter eventStore (Some ct)
+                getAllFilteredAggregateStatesAsync<AuthorAggregate, AuthorEvent, string> filter eventStore (Some ct)
 
             return
                 authorsWithId
                 |> List.ofSeq
-                |> List.map snd
+                |> List.map (fun (_, a) -> a.Value)
                 |> List.filter (fun a -> tenantId = a.TenantId)
         }
 
@@ -474,12 +477,12 @@ type AuthorService
         AuthorService(
             eventStore,
             MessageSenders.NoSender,
-            getAggregateStorageFreshStateViewerAsync<Book, BookEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Author, AuthorEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Editor, EditorEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Reservation, ReservationEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Loan, LoanEvent, string> eventStore,
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<BookAggregate, BookEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<AuthorAggregate, AuthorEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<EditorAggregate, EditorEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<ReservationAggregate, ReservationEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<LoanAggregate, LoanEvent, string> eventStore,
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore,
             userTenantResolverService,
             secretsReader
         )

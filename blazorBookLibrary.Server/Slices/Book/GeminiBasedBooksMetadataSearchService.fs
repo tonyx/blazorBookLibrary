@@ -319,7 +319,7 @@ type GeminiBasedBooksMetadataSearchService
         messageSenders: MessageSenders,
         secretsReader: SecretsReader,
         httpClient: HttpClient,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         userTenantResolverService: IUserTenantResolverService,
         apiKey: string,
         ?model: string
@@ -333,12 +333,12 @@ type GeminiBasedBooksMetadataSearchService
     let checkIsGlobalAdminOrTenantManager (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
     let tenantViewer =
-        getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore
+        getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore
 
     let toGoogleBookMetadata (r: GeminiBookMetadataResponse) =
         { Title = if isNull r.title then "" else r.title
@@ -402,7 +402,7 @@ type GeminiBasedBooksMetadataSearchService
             PgStorage.PgEventStore(secretsReader.GetBookLibraryConnectionString())
 
         let tenantViewer =
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore
 
         GeminiBasedBooksMetadataSearchService(
             eventStore,

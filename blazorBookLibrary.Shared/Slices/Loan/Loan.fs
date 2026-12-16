@@ -1,6 +1,5 @@
 
 namespace BookLibrary.Domain
-open System.Text.Json
 open FsToolkit.ErrorHandling
 open BookLibrary.Shared.Commons
 open System
@@ -79,15 +78,3 @@ type Loan = {
                     | Archived -> Error "Loan is already archived"
                 return { this with LoanStatus = Archived } 
             }
-
-    member this.Id = this.LoanId.Value
-    static member StorageName = "_Loan"
-    static member Version = "_01"
-    member this.Serialize = 
-        (this, jsonOptions) |> JsonSerializer.Serialize
-    static member Deserialize (data: string) =
-        try
-            let loan = JsonSerializer.Deserialize<Loan> (data, jsonOptions)
-            Ok loan
-        with ex ->
-            Error $"Error in deserializing {data} - {ex.Message}"

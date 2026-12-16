@@ -1,7 +1,5 @@
 namespace BookLibrary.Domain
 
-open Sharpino
-open System.Text.Json
 open FsToolkit.ErrorHandling
 open BookLibrary.Shared.Commons
 open System
@@ -60,13 +58,13 @@ type Author =
 
     member this.Rename (name: Name) (dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Author is sealed"
+            do! if this.Sealed.IsSealed(dateTime) then Error "Author is sealed" else Ok ()
             return { this with Name = name }
         }
 
     member this.UpdateImageUrl (imageUrl: Uri) (dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Author is sealed"
+            do! if this.Sealed.IsSealed(dateTime) then Error "Author is sealed" else Ok ()
 
             return
                 { this with
@@ -75,25 +73,25 @@ type Author =
 
     member this.RemoveImageUrl(dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Author is sealed"
+            do! if this.Sealed.IsSealed(dateTime) then Error "Author is sealed" else Ok ()
             return { this with ImageUri = None }
         }
 
     member this.UpdateIsni (isni: Isni) (dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Author is sealed"
+            do! if this.Sealed.IsSealed(dateTime) then Error "Author is sealed" else Ok ()
             return { this with Isni = isni }
         }
 
     member this.UpdateBio (bio: string) (dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Author is sealed"
+            do! if this.Sealed.IsSealed(dateTime) then Error "Author is sealed" else Ok ()
             return { this with Bio = bio }
         }
 
     member this.UpdateWikipediaUri (wikipediaUri: Uri) (dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Author is sealed"
+            do! if this.Sealed.IsSealed(dateTime) then Error "Author is sealed" else Ok ()
 
             return
                 { this with
@@ -103,7 +101,7 @@ type Author =
     member this.RemoveWikipediaUri (dateTime: DateTime) =
         result
             {
-                do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Author is sealed"
+                do! if this.Sealed.IsSealed(dateTime) then Error "Author is sealed" else Ok ()
                 return 
                     { 
                         this with 
@@ -113,7 +111,7 @@ type Author =
 
     member this.Seal(dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Author is sealed"
+            do! if this.Sealed.IsSealed(dateTime) then Error "Author is sealed" else Ok ()
 
             return
                 { this with
@@ -126,15 +124,3 @@ type Author =
         |> Ok
 
     member this.Editable = not (this.Sealed.IsSealed(DateTime.UtcNow))
-
-    member this.Id = this.AuthorId.Value
-    static member StorageName = "_Author"
-    static member Version = "_01"
-    member this.Serialize = (this, jsonOptions) |> JsonSerializer.Serialize
-
-    static member Deserialize(data: string) =
-        try
-            let author = JsonSerializer.Deserialize<Author>(data, jsonOptions)
-            Ok author
-        with ex ->
-            Error ex.Message

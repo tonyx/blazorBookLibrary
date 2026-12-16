@@ -32,7 +32,7 @@ type TenantService
         eventStore: IEventStore<string>,
         messageSenders: MessageSenders,
         configuration: IConfiguration,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         userViewerAsync: AggregateViewerAsync2<User>,
         mailNotificator: IMailNotificator,
         mailBodyRetriever: IMailBodyRetriever,
@@ -46,14 +46,14 @@ type TenantService
     let checkIsGlobalAdminOrTenantManager (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
     let checkIsGlobalAdminOrTenantManagerOrSelf (context: UserContext) (ct: CancellationToken) (userId: UserId) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManagerOrSelf tenant context userId
         }
 
@@ -73,7 +73,7 @@ type TenantService
         let eventStore = PgStorage.PgEventStore connectionString
 
         let tenantViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Tenant, BookLibrary.Domain.TenantEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, BookLibrary.Domain.TenantEvent, string> eventStore
 
         let userViewerAsync =
             getAggregateStorageFreshStateViewerAsync<User, BookLibrary.Domain.UserEvent, string> eventStore
@@ -112,7 +112,7 @@ type TenantService
         let eventStore = PgStorage.PgEventStore connectionString
 
         let tenantViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Tenant, BookLibrary.Domain.TenantEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, BookLibrary.Domain.TenantEvent, string> eventStore
 
         let userViewerAsync =
             getAggregateStorageFreshStateViewerAsync<User, BookLibrary.Domain.UserEvent, string> eventStore
@@ -149,7 +149,7 @@ type TenantService
                 let initialInstance =
                     Tenant.NewDefault(userId, TenantName.New "Default" |> Result.get, "")
 
-                let! result = runInitAsync<Tenant, TenantEvent, string> eventStore messageSenders initialInstance ct
+                let! result = runInitAsync<TenantAggregate, TenantEvent, string> eventStore messageSenders (TenantAggregate initialInstance) ct
                 return result
         }
 
@@ -171,13 +171,13 @@ type TenantService
 
             do! checkIsGlobalAdminOrTenantManagerOrSelf context ctVal tenant.OwnerId
 
-            let! result = runInitAsync<Tenant, TenantEvent, string> eventStore messageSenders tenant ct
+            let! result = runInitAsync<TenantAggregate, TenantEvent, string> eventStore messageSenders (TenantAggregate tenant) ct
             return result
         }
 
     member this.GetTenant(context: UserContext, tenantId: TenantId, ?ct: CancellationToken) =
         taskResult {
-            let! tenant = tenantViewerAsync ct tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync ct tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
 
             let allowed =
                 tenant.TenantId = TenantId.Default
@@ -236,13 +236,14 @@ type TenantService
         (context: UserContext, tenantId: TenantId, userId: UserId, role: PatronRole, ?ct: CancellationToken)
         =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let command = TenantCommand.AddPatron(userId, role)
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -253,13 +254,14 @@ type TenantService
 
     member this.DemotePatron(context: UserContext, tenantId: TenantId, userId: UserId, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             let command = TenantCommand.DemotePatron userId
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -270,14 +272,15 @@ type TenantService
 
     member this.PromotePatron(context: UserContext, tenantId: TenantId, userId: UserId, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let command = TenantCommand.PromotePatron userId
             let ctVal = ct |> Option.defaultValue CancellationToken.None
 
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -288,13 +291,14 @@ type TenantService
 
     member this.RemovePatron(context: UserContext, tenantId: TenantId, userId: UserId, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             let command = TenantCommand.RemovePatron userId
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -313,7 +317,8 @@ type TenantService
             configuration.GetValue<string>("BooksLibrary:FromName", "Blazor Book Library")
 
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let! (_, user) = userViewerAsync ct userId.Value
 
             do!
@@ -369,7 +374,7 @@ type TenantService
                     .Replace("{joinPinInfo}", joinPinInfo)
 
             let! result =
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -421,13 +426,14 @@ type TenantService
         (context: UserContext, tenantId: TenantId, patronInvitationCode: PatronInvitationCode, ?ct: CancellationToken)
         =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
 
             if this.IsInvitedOrAdmin(context, tenant) then
                 let command = TenantCommand.ConvertInvitedPatronToPatron patronInvitationCode
 
                 return!
-                    runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                    runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                         tenantId.Value
                         eventStore
                         messageSenders
@@ -442,13 +448,14 @@ type TenantService
         (context: UserContext, tenantId: TenantId, userId: UserId, ?ct: CancellationToken)
         =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let command = TenantCommand.RevokePatronInvitation userId
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -466,8 +473,8 @@ type TenantService
 
         taskResult { 
             let! tenants =
-                StateView.getAllFilteredAggregateStatesAsync<Tenant, TenantEvent, string> filter eventStore (ct |> Some)
-            return tenants |>> snd
+                StateView.getAllFilteredAggregateStatesAsync<TenantAggregate, TenantEvent, string> (fun t -> filter t.Value) eventStore (ct |> Some)
+            return tenants |>> (fun (_, t) -> t.Value)
         }
 
     member this.GetAllowedTenantsByProximity(context: UserContext, userCoordinates: Coordinates, ?ct: CancellationToken) =   
@@ -483,8 +490,8 @@ type TenantService
 
         taskResult { 
             let! tenants =
-                StateView.getAllFilteredAggregateStatesAsync<Tenant, TenantEvent, string> filter eventStore (ct |> Some)
-            return tenants |>> snd
+                StateView.getAllFilteredAggregateStatesAsync<TenantAggregate, TenantEvent, string> (fun t -> filter t.Value) eventStore (ct |> Some)
+            return tenants |>> (fun (_, t) -> t.Value)
         }
 
     member this.GetAllPublicTenants(context: UserContext, ?ct: CancellationToken) =
@@ -493,9 +500,9 @@ type TenantService
 
         taskResult {
             let! tenants =
-                StateView.getAllFilteredAggregateStatesAsync<Tenant, TenantEvent, string> filter eventStore (ct |> Some)
+                StateView.getAllFilteredAggregateStatesAsync<TenantAggregate, TenantEvent, string> (fun t -> filter t.Value) eventStore (ct |> Some)
 
-            return tenants |>> snd
+            return tenants |>> (fun (_, t) -> t.Value)
         }
 
     member this.GetAllowedTenants(context: UserContext, ?ct: CancellationToken) =
@@ -519,9 +526,9 @@ type TenantService
                     || tenant.InvitedPatrons |> List.exists (fun (u, _) -> u = userId)
 
             let! tenants =
-                StateView.getAllFilteredAggregateStatesAsync<Tenant, TenantEvent, string> filter eventStore (ct |> Some)
+                StateView.getAllFilteredAggregateStatesAsync<TenantAggregate, TenantEvent, string> (fun t -> filter t.Value) eventStore (ct |> Some)
 
-            return tenants |>> snd
+            return tenants |>> (fun (_, t) -> t.Value)
         }
 
     member this.GetMyTenants(context: UserContext, ?ct: CancellationToken) =
@@ -542,9 +549,9 @@ type TenantService
                     || tenant.InvitedPatrons |> List.exists (fun (u, _) -> u = userId)
 
             let! tenants =
-                StateView.getAllFilteredAggregateStatesAsync<Tenant, TenantEvent, string> filter eventStore (ct |> Some)
+                StateView.getAllFilteredAggregateStatesAsync<TenantAggregate, TenantEvent, string> (fun t -> filter t.Value) eventStore (ct |> Some)
 
-            return tenants |>> snd
+            return tenants |>> (fun (_, t) -> t.Value)
         }
 
     member this.GetMyOwnedTenants (context: UserContext, ?ct: CancellationToken) =
@@ -560,20 +567,21 @@ type TenantService
             let filter = fun (tenant: Tenant) -> tenant.OwnerId = context.UserId.Value
 
             let! tenants =
-                StateView.getAllFilteredAggregateStatesAsync<Tenant, TenantEvent, string> filter eventStore (ct |> Some)
+                StateView.getAllFilteredAggregateStatesAsync<TenantAggregate, TenantEvent, string> (fun t -> filter t.Value) eventStore (ct |> Some)
 
-            return tenants |>> snd
+            return tenants |>> (fun (_, t) -> t.Value)
         }
 
     member this.SetPublic (context: UserContext, tenantId: TenantId, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let command = TenantCommand.SetPublic
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -584,13 +592,14 @@ type TenantService
 
     member this.SetPrivate(context: UserContext, tenantId: TenantId, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let command = TenantCommand.SetPrivate
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -602,13 +611,14 @@ type TenantService
 
     member this.SetReservationNotificationPreferenceAsync(context: UserContext, tenantId: TenantId, notificationPreference: NotificationPreference, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let command = TenantCommand.SetReservationNotificationPreference notificationPreference
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -619,13 +629,14 @@ type TenantService
 
     member this.SetLoanNotificationPreferenceAsync(context: UserContext, tenantId: TenantId, notificationPreference: NotificationPreference, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let command = TenantCommand.SetLoanNotificationPreference notificationPreference
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -636,13 +647,14 @@ type TenantService
 
     member this.DisableGeoLocSettingsAsync(context: UserContext, tenantId: TenantId, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let command = TenantCommand.DisableGeoLocSettings
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -653,13 +665,14 @@ type TenantService
 
     member this.SetGeoLocSettingsAsync(context: UserContext, tenantId: TenantId, geoLocSettings: GeoLocSettings, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let command = TenantCommand.SetGeoLocSettings geoLocSettings
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -670,13 +683,14 @@ type TenantService
 
     member this.EnableGuestLoanProximityAsync(context: UserContext, tenantId: TenantId, meters: double, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let command = TenantCommand.EnableGuestLoanProximity meters
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -687,13 +701,14 @@ type TenantService
 
     member this.DisableGuestLoanProximityAsync(context: UserContext, tenantId: TenantId, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let command = TenantCommand.DisableGuestLoanProximity
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -704,13 +719,14 @@ type TenantService
 
     member this.RequestPublicAsync(context: UserContext, tenantId: TenantId, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let command = TenantCommand.RequestPublic
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -723,13 +739,14 @@ type TenantService
         (context: UserContext, tenantId: TenantId, userId: UserId, reason: string, ?ct: CancellationToken)
         =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let command = TenantCommand.SuspendPatron(userId, reason)
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -740,13 +757,14 @@ type TenantService
 
     member this.ReAdmittPatron(context: UserContext, tenantId: TenantId, userId: UserId, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let command = TenantCommand.ReadmittPatron userId
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -764,13 +782,14 @@ type TenantService
         ) =
         taskResult {
             let ctValue = defaultArg ct CancellationToken.None
-            let! (_, tenant) = tenantViewerAsync (ctValue |> Some) tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync (ctValue |> Some) tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let command = TenantCommand.AddTag(tag)
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -788,13 +807,14 @@ type TenantService
         ) =
         taskResult {
             let ctValue = defaultArg ct CancellationToken.None
-            let! (_, tenant) = tenantViewerAsync (ctValue |> Some) tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync (ctValue |> Some) tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
             let command = TenantCommand.RemoveTag(tag)
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -806,14 +826,15 @@ type TenantService
     member this.DeleteTenant(context: UserContext, tenantId: TenantId, ?ct: CancellationToken) =
         taskResult {
             let ctValue = defaultArg ct CancellationToken.None
-            let! (_, tenant) = tenantViewerAsync (ctValue |> Some) tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync (ctValue |> Some) tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
 
             // Strict backend safety checks querying event streams directly
             let! books =
-                StateView.getAllFilteredAggregateStatesAsync<Book, BookEvent, string>
-                    (fun b -> b.TenantId = tenantId)
+                StateView.getAllFilteredAggregateStatesAsync<BookAggregate, BookEvent, string>
+                    (fun b -> b.Value.TenantId = tenantId)
                     eventStore
                     (Some ctValue)
 
@@ -822,8 +843,8 @@ type TenantService
                 |> Result.ofBool $"Tenant has {books.Length} books. Cannot delete."
 
             let! authors =
-                StateView.getAllFilteredAggregateStatesAsync<Author, AuthorEvent, string>
-                    (fun a -> a.TenantId = tenantId)
+                StateView.getAllFilteredAggregateStatesAsync<AuthorAggregate, AuthorEvent, string>
+                    (fun a -> a.Value.TenantId = tenantId)
                     eventStore
                     (Some ctValue)
 
@@ -832,8 +853,8 @@ type TenantService
                 |> Result.ofBool $"Tenant has {authors.Length} authors. Cannot delete."
 
             let! dps =
-                StateView.getAllFilteredAggregateStatesAsync<DistributionPoint, DistributionPointEvent, string>
-                    (fun dp -> dp.TenantId = tenantId)
+                StateView.getAllFilteredAggregateStatesAsync<DistributionPointAggregate, DistributionPointEvent, string>
+                    (fun dp -> dp.Value.TenantId = tenantId)
                     eventStore
                     (Some ctValue)
 
@@ -846,7 +867,7 @@ type TenantService
                 |> Result.ofBool $"Tenant has {tenant.Patrons.Length} patrons. Cannot delete."
 
             let! result =
-                runDeleteAsync<Tenant, TenantEvent, string>
+                runDeleteAsync<TenantAggregate, TenantEvent, string>
                     eventStore
                     messageSenders
                     tenantId.Value
@@ -858,13 +879,14 @@ type TenantService
 
     member this.GenerateJoinPin(context: UserContext, tenantId: TenantId, pin: string, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let command = TenantCommand.GenerateJoinPin2 pin
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
 
             return!
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -875,7 +897,8 @@ type TenantService
 
     member this.SubmitJoinRequest(context: UserContext, tenantId: TenantId, userId: UserId, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
 
             do!
                 match context with
@@ -885,7 +908,7 @@ type TenantService
             let command = TenantCommand.SubmitJoinRequest2 userId
 
             let! result =
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -919,14 +942,15 @@ type TenantService
 
     member this.ApproveJoinRequest(context: UserContext, tenantId: TenantId, userId: UserId, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
 
             let command = TenantCommand.ApproveJoinRequest2 userId
 
             let! result =
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -952,7 +976,8 @@ type TenantService
 
     member this.RejectJoinRequest(context: UserContext, tenantId: TenantId, userId: UserId, ?ct: CancellationToken) =
         taskResult {
-            let! (_, tenant) = tenantViewerAsync ct tenantId.Value
+            let! (_, tenantAgg) = tenantViewerAsync ct tenantId.Value
+            let tenant = tenantAgg.Value
             let ctVal = ct |> Option.defaultValue CancellationToken.None
 
             let command = TenantCommand.RejectJoinRequest2 userId
@@ -960,7 +985,7 @@ type TenantService
             do! Security.checkIsGlobalAdminOrTenantManager tenant context
 
             let! result =
-                runAggregateCommandMdAsync<Tenant, TenantEvent, string>
+                runAggregateCommandMdAsync<TenantAggregate, TenantEvent, string>
                     tenantId.Value
                     eventStore
                     messageSenders
@@ -995,12 +1020,12 @@ type TenantService
                     | None -> false
 
             let! tenants =
-                StateView.getAllFilteredAggregateStatesAsync<Tenant, TenantEvent, string> filter eventStore (ct |> Some)
+                StateView.getAllFilteredAggregateStatesAsync<TenantAggregate, TenantEvent, string> (fun t -> filter t.Value) eventStore (ct |> Some)
 
             match tenants with
             | [] -> return! Error $"No library found with PIN {pin}"
-            | [ (_, tenant) ] -> return tenant
-            | ((_, tenant) :: _) -> return tenant
+            | [ (_, tenant) ] -> return tenant.Value
+            | ((_, tenant) :: _) -> return tenant.Value
         }
 
     member this.GetTenantsRequstingPublicAsync(context: UserContext, ?ct: CancellationToken) =
@@ -1017,11 +1042,11 @@ type TenantService
                 fun (tenant: Tenant) -> tenant.TenantVisibility = TenantVisibility.RequestedPublic
 
             let! tenants =
-                StateView.getAllFilteredAggregateStatesAsync<Tenant, TenantEvent, string> filter eventStore (ct |> Some)
+                StateView.getAllFilteredAggregateStatesAsync<TenantAggregate, TenantEvent, string> (fun t -> filter t.Value) eventStore (ct |> Some)
 
             match tenants with
             | [] -> return []
-            | (_, tenant) :: _ -> return List.map snd tenants
+            | (_, _) :: _ -> return tenants |> List.map (fun (_, t: TenantAggregate) -> t.Value)
         }
 
     interface ITenantService with

@@ -64,24 +64,24 @@ type AutoRecoveryAnomalyHandler
 
                 let recoveryResult =
                     match ctx.AggregateType with
-                    | t when t = typeof<Book> ->
-                        sanitizeAggregateStream<Book, BookEvent, string> eventStore aggId BookEvent.NoOp None
-                    | t when t = typeof<Author> ->
-                        sanitizeAggregateStream<Author, AuthorEvent, string> eventStore aggId AuthorEvent.NoOp None
-                    | t when t = typeof<Editor> ->
-                        sanitizeAggregateStream<Editor, EditorEvent, string> eventStore aggId EditorEvent.NoOp None
-                    | t when t = typeof<DistributionPoint> ->
-                        sanitizeAggregateStream<DistributionPoint, DistributionPointEvent, string> eventStore aggId DistributionPointEvent.NoOp None
-                    | t when t = typeof<Loan> ->
-                        sanitizeAggregateStream<Loan, LoanEvent, string> eventStore aggId LoanEvent.NoOp None
-                    | t when t = typeof<Reservation> ->
-                        sanitizeAggregateStream<Reservation, ReservationEvent, string> eventStore aggId ReservationEvent.NoOp None
-                    | t when t = typeof<Review> ->
-                        sanitizeAggregateStream<Review, ReviewEvent, string> eventStore aggId ReviewEvent.NoOp None
+                    | t when t = typeof<BookAggregate> ->
+                        sanitizeAggregateStream<BookAggregate, BookEvent, string> eventStore aggId BookEvent.NoOp None
+                    | t when t = typeof<AuthorAggregate> ->
+                        sanitizeAggregateStream<AuthorAggregate, AuthorEvent, string> eventStore aggId AuthorEvent.NoOp None
+                    | t when t = typeof<EditorAggregate> ->
+                        sanitizeAggregateStream<EditorAggregate, EditorEvent, string> eventStore aggId EditorEvent.NoOp None
+                    | t when t = typeof<DistributionPointAggregate> ->
+                        sanitizeAggregateStream<DistributionPointAggregate, DistributionPointEvent, string> eventStore aggId DistributionPointEvent.NoOp None
+                    | t when t = typeof<LoanAggregate> ->
+                        sanitizeAggregateStream<LoanAggregate, LoanEvent, string> eventStore aggId LoanEvent.NoOp None
+                    | t when t = typeof<ReservationAggregate> ->
+                        sanitizeAggregateStream<ReservationAggregate, ReservationEvent, string> eventStore aggId ReservationEvent.NoOp None
+                    | t when t = typeof<ReviewAggregate> ->
+                        sanitizeAggregateStream<ReviewAggregate, ReviewEvent, string> eventStore aggId ReviewEvent.NoOp None
                     | t when t = typeof<User> ->
                         sanitizeAggregateStream<User, UserEvent, string> eventStore aggId UserEvent.NoOp None
-                    | t when t = typeof<Tenant> ->
-                        sanitizeAggregateStream<Tenant, TenantEvent, string> eventStore aggId TenantEvent.NoOp None
+                    | t when t = typeof<TenantAggregate> ->
+                        sanitizeAggregateStream<TenantAggregate, TenantEvent, string> eventStore aggId TenantEvent.NoOp None
                     | t when t = typeof<MailQueue> ->
                         sanitizeAggregateStream<MailQueue, MailQueueEvent, string> eventStore aggId MailQueueEvent.NoOp None
                     | _ ->
@@ -99,24 +99,24 @@ type AutoRecoveryAnomalyHandler
 
                     let! recoveryResult =
                         match ctx.AggregateType with
-                        | t when t = typeof<Book> ->
-                            sanitizeAggregateStreamAsync<Book, BookEvent, string> eventStore aggId BookEvent.NoOp None
-                        | t when t = typeof<Author> ->
-                            sanitizeAggregateStreamAsync<Author, AuthorEvent, string> eventStore aggId AuthorEvent.NoOp None
-                        | t when t = typeof<Editor> ->
-                            sanitizeAggregateStreamAsync<Editor, EditorEvent, string> eventStore aggId EditorEvent.NoOp None
-                        | t when t = typeof<DistributionPoint> ->
-                            sanitizeAggregateStreamAsync<DistributionPoint, DistributionPointEvent, string> eventStore aggId DistributionPointEvent.NoOp None
-                        | t when t = typeof<Loan> ->
-                            sanitizeAggregateStreamAsync<Loan, LoanEvent, string> eventStore aggId LoanEvent.NoOp None
-                        | t when t = typeof<Reservation> ->
-                            sanitizeAggregateStreamAsync<Reservation, ReservationEvent, string> eventStore aggId ReservationEvent.NoOp None
-                        | t when t = typeof<Review> ->
-                            sanitizeAggregateStreamAsync<Review, ReviewEvent, string> eventStore aggId ReviewEvent.NoOp None
+                        | t when t = typeof<BookAggregate> ->
+                            sanitizeAggregateStreamAsync<BookAggregate, BookEvent, string> eventStore aggId BookEvent.NoOp None
+                        | t when t = typeof<AuthorAggregate> ->
+                            sanitizeAggregateStreamAsync<AuthorAggregate, AuthorEvent, string> eventStore aggId AuthorEvent.NoOp None
+                        | t when t = typeof<EditorAggregate> ->
+                            sanitizeAggregateStreamAsync<EditorAggregate, EditorEvent, string> eventStore aggId EditorEvent.NoOp None
+                        | t when t = typeof<DistributionPointAggregate> ->
+                            sanitizeAggregateStreamAsync<DistributionPointAggregate, DistributionPointEvent, string> eventStore aggId DistributionPointEvent.NoOp None
+                        | t when t = typeof<LoanAggregate> ->
+                            sanitizeAggregateStreamAsync<LoanAggregate, LoanEvent, string> eventStore aggId LoanEvent.NoOp None
+                        | t when t = typeof<ReservationAggregate> ->
+                            sanitizeAggregateStreamAsync<ReservationAggregate, ReservationEvent, string> eventStore aggId ReservationEvent.NoOp None
+                        | t when t = typeof<ReviewAggregate> ->
+                            sanitizeAggregateStreamAsync<ReviewAggregate, ReviewEvent, string> eventStore aggId ReviewEvent.NoOp None
                         | t when t = typeof<User> ->
                             sanitizeAggregateStreamAsync<User, UserEvent, string> eventStore aggId UserEvent.NoOp None
-                        | t when t = typeof<Tenant> ->
-                            sanitizeAggregateStreamAsync<Tenant, TenantEvent, string> eventStore aggId TenantEvent.NoOp None
+                        | t when t = typeof<TenantAggregate> ->
+                            sanitizeAggregateStreamAsync<TenantAggregate, TenantEvent, string> eventStore aggId TenantEvent.NoOp None
                         | t when t = typeof<MailQueue> ->
                             sanitizeAggregateStreamAsync<MailQueue, MailQueueEvent, string> eventStore aggId MailQueueEvent.NoOp None
                         | _ ->

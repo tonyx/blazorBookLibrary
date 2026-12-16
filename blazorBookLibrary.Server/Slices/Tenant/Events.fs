@@ -39,8 +39,9 @@ type TenantEvent =
     | CatalogKeyRevoked of CatalogApiKey * DateTime
     | PartnerKeyRemoved of PartnerApiKey
 
-    interface Event<Tenant> with
-        member this.Process(tenant: Tenant) : Result<Tenant, string> =
+    interface Event<TenantAggregate> with
+        member this.Process(tenantAggregate: TenantAggregate) : Result<TenantAggregate, string> =
+            let tenant = tenantAggregate.Value
             match this with
             | NoOp -> Ok tenant
             | Deactivated -> tenant.Deactivate
@@ -74,6 +75,7 @@ type TenantEvent =
             | PartnerKeyAdded partnerApiKey -> tenant.AddPartnerKey partnerApiKey
             | CatalogKeyRevoked(catalogApiKey, now) -> tenant.RevokeCatalogKey(catalogApiKey, now)
             | PartnerKeyRemoved partnerApiKey -> tenant.RemovePartnerKey partnerApiKey
+            |> Result.map TenantAggregate
 
     static member Deserialize(x: string) : Result<TenantEvent, string> =
         try

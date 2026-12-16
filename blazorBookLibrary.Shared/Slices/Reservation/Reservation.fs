@@ -1,7 +1,5 @@
 namespace BookLibrary.Domain
 
-open Sharpino
-open System.Text.Json
 open FsToolkit.ErrorHandling
 open BookLibrary.Shared.Commons
 open System
@@ -77,7 +75,8 @@ type Reservation =
 
     member this.Seal(dateTime: DateTime) =
         result {
-            do! this.Sealed.IsSealed(dateTime) |> not |> Result.ofBool "Reservation is sealed"
+            if this.Sealed.IsSealed(dateTime) then
+                return! Error "Reservation is sealed"
 
             return
                 { this with
@@ -115,15 +114,3 @@ type Reservation =
         |> Ok
 
     member this.IsPending = this.Status = ReservationStatus.Pending
-
-    member this.Id = this.ReservationId.Value
-    static member StorageName = "_Reservation"
-    static member Version = "_01"
-    member this.Serialize = (this, jsonOptions) |> JsonSerializer.Serialize
-
-    static member Deserialize(data: string) =
-        try
-            let reservation = JsonSerializer.Deserialize<Reservation>(data, jsonOptions)
-            Ok reservation
-        with ex ->
-            Error $"Error in deserializing {data} - {ex.Message}"

@@ -1156,9 +1156,9 @@ let tests =
 
         testCase "deserialize book object and upcast" <| fun _ ->
             let json = """{"TenantId":"5a982f45-1c3a-4f7d-9a54-794ed7696f23","BookId":"3b895229-70ab-4c8e-bf4e-7e41df63a37d","Title":"The Return of the King","ImageUrl":"https://ia801601.us.archive.org/view_archive.php?archive=/25/items/m_covers_0014/m_covers_0014_62.zip\u0026file=0014624056-M.jpg","Description":"The concluding volume of The Lord of the Rings, detailing the final battles against Sauron\u0027s forces and the fate of Middle-earth.","OptionalEmbedding":null,"Availability":{"Case":"Circulating"},"DistributionPoint":null,"Authors":["e3a52abf-64b8-4e11-a3db-c337e20303df"],"Translators":[],"Languages":[],"CurrentLoan":null,"Editor":null,"MainCategory":{"Case":"Other"},"AdditionalCategories":[],"Tags":[],"Year":1955,"Isbn":{"Case":"Isbn","Fields":["9780547928234"]},"Sealed":{"DateTime":"2026-07-14T10:21:02.644649Z","Sealed":false}}"""
-            let deserialized = Book.Deserialize json
+            let deserialized = BookAggregate.Deserialize json
             Expect.isOk deserialized (sprintf "Should deserialize and upcast successfully: %A" deserialized)
-            let book = deserialized |> Result.get
+            let book = (deserialized |> Result.get).Value
             Expect.equal book.Title (Title.New "The Return of the King") "Title should match"
             Expect.equal book.Year (Year.New 1955) "Year should match"
             Expect.equal book.OptionalEmbedding None "OptionalEmbedding should be None"

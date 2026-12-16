@@ -33,13 +33,13 @@ type DataExportService
     (
         eventStore: IEventStore<string>,
         messageSenders: MessageSenders,
-        bookViewerAsync: AggregateViewerAsync2<Book>,
-        authorViewerAsync: AggregateViewerAsync2<Author>,
-        editorViewerAsync: AggregateViewerAsync2<Editor>,
-        reservationViewerAsync: AggregateViewerAsync2<Reservation>,
-        loanViewerAsync: AggregateViewerAsync2<Loan>,
+        bookViewerAsync: AggregateViewerAsync2<BookAggregate>,
+        authorViewerAsync: AggregateViewerAsync2<AuthorAggregate>,
+        editorViewerAsync: AggregateViewerAsync2<EditorAggregate>,
+        reservationViewerAsync: AggregateViewerAsync2<ReservationAggregate>,
+        loanViewerAsync: AggregateViewerAsync2<LoanAggregate>,
         userViewerAsync: AggregateViewerAsync2<User>,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         userTenantResolverService: IUserTenantResolverService,
         bookService: IBookService,
         authorService: IAuthorService,
@@ -56,13 +56,13 @@ type DataExportService
         (
             eventStore: IEventStore<string>,
             messageSenders: MessageSenders,
-            bookViewerAsync: AggregateViewerAsync2<Book>,
-            authorViewerAsync: AggregateViewerAsync2<Author>,
-            editorViewerAsync: AggregateViewerAsync2<Editor>,
-            reservationViewerAsync: AggregateViewerAsync2<Reservation>,
-            loanViewerAsync: AggregateViewerAsync2<Loan>,
+            bookViewerAsync: AggregateViewerAsync2<BookAggregate>,
+            authorViewerAsync: AggregateViewerAsync2<AuthorAggregate>,
+            editorViewerAsync: AggregateViewerAsync2<EditorAggregate>,
+            reservationViewerAsync: AggregateViewerAsync2<ReservationAggregate>,
+            loanViewerAsync: AggregateViewerAsync2<LoanAggregate>,
             userViewerAsync: AggregateViewerAsync2<User>,
-            tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+            tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
             userTenantResolverService: IUserTenantResolverService,
             bookService: IBookService,
             authorService: IAuthorService,
@@ -99,13 +99,13 @@ type DataExportService
         (
             eventStore: IEventStore<string>,
             messageSenders: MessageSenders,
-            bookViewerAsync: AggregateViewerAsync2<Book>,
-            authorViewerAsync: AggregateViewerAsync2<Author>,
-            editorViewerAsync: AggregateViewerAsync2<Editor>,
-            reservationViewerAsync: AggregateViewerAsync2<Reservation>,
-            loanViewerAsync: AggregateViewerAsync2<Loan>,
+            bookViewerAsync: AggregateViewerAsync2<BookAggregate>,
+            authorViewerAsync: AggregateViewerAsync2<AuthorAggregate>,
+            editorViewerAsync: AggregateViewerAsync2<EditorAggregate>,
+            reservationViewerAsync: AggregateViewerAsync2<ReservationAggregate>,
+            loanViewerAsync: AggregateViewerAsync2<LoanAggregate>,
             userViewerAsync: AggregateViewerAsync2<User>,
-            tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+            tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
             userTenantResolverService: IUserTenantResolverService,
             bookService: IBookService,
             authorService: IAuthorService,
@@ -157,28 +157,28 @@ type DataExportService
         let messageSenders = MessageSenders.NoSender
 
         let bookViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Book, BookEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<BookAggregate, BookEvent, string> eventStore
 
         let authorViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Author, AuthorEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<AuthorAggregate, AuthorEvent, string> eventStore
 
         let editorViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Editor, EditorEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<EditorAggregate, EditorEvent, string> eventStore
 
         let reservationViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Reservation, ReservationEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<ReservationAggregate, ReservationEvent, string> eventStore
 
         let loanViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Loan, LoanEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<LoanAggregate, LoanEvent, string> eventStore
 
         let userViewerAsync =
             getAggregateStorageFreshStateViewerAsync<User, UserEvent, string> eventStore
 
         let tenantViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore
 
         let reviewViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Review, ReviewEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<ReviewAggregate, ReviewEvent, string> eventStore
 
         DataExportService(
             eventStore,
@@ -260,7 +260,7 @@ type DataExportService
                     let! editors =
                         editorIds
                         |> List.traverseTaskResultM (fun edId ->
-                            editorViewerAsync (Some ct) edId.Value |> TaskResult.map snd)
+                            editorViewerAsync (Some ct) edId.Value |> TaskResult.map (fun (_, e) -> e.Value))
                     let editorMap = editors |> List.map (fun e -> e.EditorId, e.Name.Value) |> Map.ofList
                     let itemsWithPublishers =
                         bookDetails
@@ -273,7 +273,7 @@ type DataExportService
                     let! editors =
                         editorIds
                         |> List.traverseTaskResultM (fun edId ->
-                            editorViewerAsync (Some ct) edId.Value |> TaskResult.map snd)
+                            editorViewerAsync (Some ct) edId.Value |> TaskResult.map (fun (_, e) -> e.Value))
                     let editorMap = editors |> List.map (fun e -> e.EditorId, e.Name.Value) |> Map.ofList
                     let itemsWithPublishers =
                         bookDetails
@@ -286,7 +286,7 @@ type DataExportService
                     let! editors =
                         editorIds
                         |> List.traverseTaskResultM (fun edId ->
-                            editorViewerAsync (Some ct) edId.Value |> TaskResult.map snd)
+                            editorViewerAsync (Some ct) edId.Value |> TaskResult.map (fun (_, e) -> e.Value))
                     let editorMap = editors |> List.map (fun e -> e.EditorId, e.Name.Value) |> Map.ofList
                     let itemsWithPublishers =
                         bookDetails
@@ -299,7 +299,7 @@ type DataExportService
                     let! editors =
                         editorIds
                         |> List.traverseTaskResultM (fun edId ->
-                            editorViewerAsync (Some ct) edId.Value |> TaskResult.map snd)
+                            editorViewerAsync (Some ct) edId.Value |> TaskResult.map (fun (_, e) -> e.Value))
                     let editorMap = editors |> List.map (fun e -> e.EditorId, e.Name.Value) |> Map.ofList
                     let itemsWithPublishers =
                         bookDetails
@@ -312,7 +312,7 @@ type DataExportService
                     let! editors =
                         editorIds
                         |> List.traverseTaskResultM (fun edId ->
-                            editorViewerAsync (Some ct) edId.Value |> TaskResult.map snd)
+                            editorViewerAsync (Some ct) edId.Value |> TaskResult.map (fun (_, e) -> e.Value))
                     let editorMap = editors |> List.map (fun e -> e.EditorId, e.Name.Value) |> Map.ofList
                     let itemsWithPublishers =
                         bookDetails
@@ -325,7 +325,7 @@ type DataExportService
                     let! editors =
                         editorIds
                         |> List.traverseTaskResultM (fun edId ->
-                            editorViewerAsync (Some ct) edId.Value |> TaskResult.map snd)
+                            editorViewerAsync (Some ct) edId.Value |> TaskResult.map (fun (_, e) -> e.Value))
                     let editorMap = editors |> List.map (fun e -> e.EditorId, e.Name.Value) |> Map.ofList
                     let itemsWithPublishers =
                         bookDetails

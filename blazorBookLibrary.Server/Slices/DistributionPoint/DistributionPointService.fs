@@ -18,21 +18,21 @@ type DistributionPointService
         eventStore: IEventStore<string>,
         messageSenders: MessageSenders,
         userViewerAsync: AggregateViewerAsync2<User>,
-        tenantViewerAsync: AggregateViewerAsync2<Tenant>,
+        tenantViewerAsync: AggregateViewerAsync2<TenantAggregate>,
         bookService: IBookService,
         userTenantResolverService: IUserTenantResolverService
     ) =
     let checkIsGlobalAdminOrTenantManager (context: UserContext) (ct: CancellationToken) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManager tenant context
         }
 
     let checkIsGlobalAdminOrTenantManagerOrSelf (context: UserContext) (ct: CancellationToken) (userId: UserId) =
         taskResult {
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ct)
-            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map snd
+            let! tenant = tenantViewerAsync (ct |> Some) tenantId.Value |> TaskResult.map (fun (_, t) -> t.Value)
             return! Security.checkIsGlobalAdminOrTenantManagerOrSelf tenant context userId
         }
 
@@ -51,7 +51,7 @@ type DistributionPointService
             getAggregateStorageFreshStateViewerAsync<User, UserEvent, string> eventStore
 
         let tenantViewerAsync =
-            getAggregateStorageFreshStateViewerAsync<Tenant, TenantEvent, string> eventStore
+            getAggregateStorageFreshStateViewerAsync<TenantAggregate, TenantEvent, string> eventStore
 
         DistributionPointService(
             eventStore,
@@ -67,12 +67,12 @@ type DistributionPointService
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ?ct = ct)
 
             let! result =
-                StateView.getAllFilteredAggregateStatesAsync<DistributionPoint, DistributionPointEvent, string>
-                    (fun (x: DistributionPoint) -> x.TenantId = tenantId)
+                StateView.getAllFilteredAggregateStatesAsync<DistributionPointAggregate, DistributionPointEvent, string>
+                    (fun (x: DistributionPointAggregate) -> x.Value.TenantId = tenantId)
                     eventStore
                     ct
 
-            return result |>> snd
+            return result |>> (fun (_, x) -> x.Value)
         }
 
     member this.GetBooksOfADistributionPoint(context: UserContext, id: DistributionPointId, ?ct: CancellationToken) =
@@ -91,11 +91,11 @@ type DistributionPointService
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ctValue)
 
             let! result =
-                StateView.getAggregateFreshStateAsync<DistributionPoint, DistributionPointEvent, string>
+                StateView.getAggregateFreshStateAsync<DistributionPointAggregate, DistributionPointEvent, string>
                     id.Value
                     eventStore
                     ct
-                |> TaskResult.map snd
+                |> TaskResult.map (fun (_, x) -> x.Value)
 
             do!
                 result.TenantId = tenantId
@@ -110,13 +110,13 @@ type DistributionPointService
             let! tenantId = userTenantResolverService.GetTenantForUserAsync(context, ctValue)
 
             let! result =
-                StateView.getAllFilteredAggregateStatesAsync<DistributionPoint, DistributionPointEvent, string>
-                    (fun (x: DistributionPoint) ->
-                        x.Name.Value.ToLower().Contains(name.Value.ToLower()) && tenantId = x.TenantId)
+                StateView.getAllFilteredAggregateStatesAsync<DistributionPointAggregate, DistributionPointEvent, string>
+                    (fun (x: DistributionPointAggregate) ->
+                        x.Value.Name.Value.ToLower().Contains(name.Value.ToLower()) && tenantId = x.Value.TenantId)
                     eventStore
                     ct
 
-            return result |>> snd
+            return result |>> (fun (_, x) -> x.Value)
         }
 
     member this.CreateDistributionPointAsync
@@ -133,10 +133,10 @@ type DistributionPointService
                     $"Distribution point tenant id {distributionPoint.TenantId} does not match user tenant id {tenantId}"
 
             return!
-                runInitAsync<DistributionPoint, DistributionPointEvent, string>
+                runInitAsync<DistributionPointAggregate, DistributionPointEvent, string>
                     eventStore
                     messageSenders
-                    distributionPoint
+                    (DistributionPointAggregate distributionPoint)
                     ct
         }
 
@@ -155,7 +155,7 @@ type DistributionPointService
                 |> Result.ofBool $"Distribution point has {books.Length} books. Please remove all books first."
 
             let! result =
-                runDeleteAsync<DistributionPoint, DistributionPointEvent, string>
+                runDeleteAsync<DistributionPointAggregate, DistributionPointEvent, string>
                     eventStore
                     messageSenders
                     distributionPointId.Value
@@ -183,12 +183,12 @@ type DistributionPointService
                 |> Result.ofBool "User is not authorized to access this tenant"
 
             let! result =
-                StateView.getAllFilteredAggregateStatesAsync<DistributionPoint, DistributionPointEvent, string>
-                    (fun (x: DistributionPoint) -> x.TenantId = tenantId)
+                StateView.getAllFilteredAggregateStatesAsync<DistributionPointAggregate, DistributionPointEvent, string>
+                    (fun (x: DistributionPointAggregate) -> x.Value.TenantId = tenantId)
                     eventStore
                     ct
 
-            return result |>> snd
+            return result |>> (fun (_, x) -> x.Value)
         }
 
     member this.GetAllDistributionPointsManagedByUser(context: UserContext, userId: UserId, ?ct: CancellationToken) =
@@ -198,12 +198,12 @@ type DistributionPointService
             do! checkIsGlobalAdminOrTenantManagerOrSelf context ctValue userId
 
             let! result =
-                StateView.getAllFilteredAggregateStatesAsync<DistributionPoint, DistributionPointEvent, string>
-                    (fun (x: DistributionPoint) -> x.ReferenceUsers |> List.contains userId)
+                StateView.getAllFilteredAggregateStatesAsync<DistributionPointAggregate, DistributionPointEvent, string>
+                    (fun (x: DistributionPointAggregate) -> x.Value.ReferenceUsers |> List.contains userId)
                     eventStore
                     ct
 
-            return result |>> snd
+            return result |>> (fun (_, x) -> x.Value)
         }
 
     member this.IsRemovableAsync
@@ -225,7 +225,7 @@ type DistributionPointService
             let command = DistributionPointCommand.AddReferenceUser userId
 
             return!
-                runAggregateCommandMdAsync<DistributionPoint, DistributionPointEvent, string>
+                runAggregateCommandMdAsync<DistributionPointAggregate, DistributionPointEvent, string>
                     distributionPointId.Value
                     eventStore
                     messageSenders
@@ -244,7 +244,7 @@ type DistributionPointService
             let command = DistributionPointCommand.RemoveReferenceUser userId
 
             return!
-                runAggregateCommandMdAsync<DistributionPoint, DistributionPointEvent, string>
+                runAggregateCommandMdAsync<DistributionPointAggregate, DistributionPointEvent, string>
                     distributionPointId.Value
                     eventStore
                     messageSenders
